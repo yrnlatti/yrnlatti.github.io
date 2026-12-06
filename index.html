@@ -793,6 +793,7 @@ body.gated .nbtoggle,body.gated .nbhot,body.gated .nb{display:none!important}
 #gate input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line-2);background:rgba(255,255,255,.05);color:var(--text);font:inherit;font-size:1em;outline:none}
 #gate input:focus{border-color:rgba(139,104,255,.7);box-shadow:0 0 0 4px rgba(139,104,255,.15)}
 #gate .btn.big{justify-content:center;width:100%}
+#gate .gchoices{display:flex;flex-direction:column;gap:10px;margin-top:16px}
 #gate .grow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
 #gate .gerr{min-height:1.2em;margin-top:10px;color:var(--red);font-size:.88em}
 #gate .gbig{font-size:2.6em;margin-bottom:6px}
@@ -2066,7 +2067,15 @@ const FIREBASE_CONFIG = {
   appId: "1:352733349215:web:fffca9b2a178ad63c622ea"
 };
 const IE_EMAIL = /^[^\s@]+@(student\.)?ie\.edu$/i;
-const EMAIL_KEY = "mt-signin-email";
+const EMAIL_KEY = "mt-signin-email", REQ_KEY = "mt-signin-req";
+const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch(e){} };
+const newReqId = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+// the one-time id of the computer that asked for the link (it rides along in the link's return address)
+function linkReqId(){
+  const q = new URLSearchParams(location.search); if (q.get("r")) return q.get("r");
+  try { const c = q.get("continueUrl"); return c ? new URL(c).searchParams.get("r") : null; } catch(e){ return null; }
+}
 const CLOUD = window.__CLOUD = {on:false, user:null, db:null, auth:null, timer:null, pulling:false};
 function gateEl(){ let g = document.getElementById("gate"); if (!g){ g = document.createElement("div"); g.id = "gate"; document.body.appendChild(g); } return g; }
 function hideGate(){ const g = document.getElementById("gate"); if (g){ g.classList.add("out"); setTimeout(() => g.remove(), 500); } document.body.classList.remove("gated"); }
@@ -2091,12 +2100,24 @@ function showGate(state, extra){
       state === "confirm" ? finishLink(v) : sendLink(v); });
   } else if (state === "sent"){
     g.innerHTML = gateShell(`<div class="gbig">📬</div><h1>Check your Outlook</h1>
-      <p>We sent a sign-in link to <b>${esc(email)}</b>. Open it on this device to come straight back here, signed in.</p>
+      <p>We sent a sign-in link to <b>${esc(email)}</b>. Open it on <b>any device</b>, this computer or your phone, and this page will sign in by itself.</p>
       <p class="faint">Not there after a minute? Check <b>Junk Email</b> and the <b>Other</b> tab. The email comes from <b>noreply@managmenttrainer-703dd.firebaseapp.com</b>.</p>
       <div class="grow"><button class="btn ghost" id="gresend">Resend link</button><button class="btn ghost" id="gother">Use another email</button></div>
       <div class="gerr" id="gerr"></div>`);
     g.querySelector("#gresend").onclick = () => sendLink(email, true);
-    g.querySelector("#gother").onclick = () => showGate("form");
+    g.querySelector("#gother").onclick = () => { if (CLOUD.unsub){ CLOUD.unsub(); CLOUD.unsub = null; } lsSet(REQ_KEY, null); lsSet(EMAIL_KEY, null); showGate("form"); };
+  } else if (state === "choose"){
+    g.innerHTML = gateShell(`<div class="gbig">🔐</div><h1>Where do you want to sign in?</h1>
+      <p>You opened the sign-in link on a different device from the one where you asked for it.</p>
+      <div class="gchoices"><button class="btn big" id="gthere">On the computer that asked →</button><button class="btn ghost big" id="ghere">On this device instead</button></div>
+      <div class="gerr" id="gerr"></div>`);
+    g.querySelector("#gthere").onclick = () => handOff(extra.req);
+    g.querySelector("#ghere").onclick = () => showGate("confirm");
+  } else if (state === "handed"){
+    g.innerHTML = gateShell(`<div class="gbig">✅</div><h1>Done: your computer is signing in</h1>
+      <p>Go back to the computer where you asked for the link. It will open the trainer by itself in a moment. You can close this tab.</p>
+      <div class="grow"><button class="btn ghost" id="galso">Also sign in on this device</button></div>`);
+    g.querySelector("#galso").onclick = () => showGate("form");
   } else if (state === "busy"){
     g.innerHTML = gateShell(`<div class="gspin"></div><h1>${esc(extra && extra.msg || "Signing you in…")}</h1>`);
   } else if (state === "offline"){
@@ -2106,18 +2127,39 @@ function showGate(state, extra){
     g.querySelector("#glocal").onclick = () => hideGate();
   }
 }
-function linkSettings(){ return {url: location.origin + location.pathname, handleCodeInApp: true}; }
+function linkSettings(req){ return {url: location.origin + location.pathname + "?r=" + req, handleCodeInApp: true}; }
 function sendLink(email, again){
   if (!again) showGate("busy", {msg:"Sending your link…"});
-  CLOUD.auth.sendSignInLinkToEmail(email, linkSettings()).then(() => {
-    try { localStorage.setItem(EMAIL_KEY, email); } catch(e){}
+  const req = newReqId();
+  CLOUD.auth.sendSignInLinkToEmail(email, linkSettings(req)).then(() => {
+    lsSet(EMAIL_KEY, email); lsSet(REQ_KEY, req);
     showGate("sent", {email}); if (again) toast("Link sent again");
+    waitForHandOff(req, email);
   }).catch(err => showGate("form", {email, err: friendlyAuthError(err)}));
+}
+/* computer side: wait until the phone drops the opened link under our one-time id, then use it here */
+function waitForHandOff(req, email){
+  if (CLOUD.unsub) CLOUD.unsub();
+  const ref = CLOUD.db.collection("logins").doc(req);
+  CLOUD.unsub = ref.onSnapshot(snap => {
+    const d = snap.exists && snap.data(); if (!d || !d.link) return;
+    CLOUD.unsub(); CLOUD.unsub = null; showGate("busy");
+    CLOUD.auth.signInWithEmailLink(email, d.link)
+      .then(() => { ref.delete().catch(() => {}); lsSet(EMAIL_KEY, null); lsSet(REQ_KEY, null); })
+      .catch(err => showGate("form", {email, err: friendlyAuthError(err)}));
+  }, () => {});
+}
+/* phone side: hand the opened link to the computer that asked */
+function handOff(req){
+  showGate("busy", {msg:"Sending the sign-in to your computer…"});
+  CLOUD.db.collection("logins").doc(req).set({link: location.href, t: Date.now()})
+    .then(() => { history.replaceState(null, "", location.pathname); showGate("handed"); })
+    .catch(() => showGate("choose", {req}));
 }
 function finishLink(email){
   showGate("busy");
   CLOUD.auth.signInWithEmailLink(email, location.href).then(() => {
-    try { localStorage.removeItem(EMAIL_KEY); } catch(e){}
+    lsSet(EMAIL_KEY, null); lsSet(REQ_KEY, null);
     history.replaceState(null, "", location.pathname);
   }).catch(err => { history.replaceState(null, "", location.pathname); showGate("form", {email, err: friendlyAuthError(err)}); });
 }
@@ -2167,16 +2209,21 @@ function initCloud(){
   try { firebase.initializeApp(FIREBASE_CONFIG); } catch(e){}
   CLOUD.auth = firebase.auth(); CLOUD.db = firebase.firestore(); CLOUD.on = true; CLOUD_HOOK = () => cloudPush();
   showGate("busy", {msg:"Loading…"});
-  if (CLOUD.auth.isSignInWithEmailLink(location.href)){
-    let email = null; try { email = localStorage.getItem(EMAIL_KEY); } catch(e){}
-    email ? finishLink(email) : showGate("confirm");
+  const viaLink = CLOUD.auth.isSignInWithEmailLink(location.href);
+  if (viaLink){
+    const email = lsGet(EMAIL_KEY), req = linkReqId();
+    if (email && (!req || req === lsGet(REQ_KEY))) finishLink(email);   // same browser that asked: sign in right here
+    else if (req) showGate("choose", {req});                            // another device: ask where to sign in
+    else showGate("confirm");
   }
   let firstState = true;
   CLOUD.auth.onAuthStateChanged(user => {
     if (user && !IE_EMAIL.test(user.email || "")){ CLOUD.auth.signOut(); showGate("form", {err:"Only IE University emails can use this trainer."}); return; }
     CLOUD.user = user;
-    if (user){ hideGate(); cloudPull(true); }
-    else if (!CLOUD.auth.isSignInWithEmailLink(location.href) || !firstState) showGate("form");
+    if (user){ if (CLOUD.unsub){ CLOUD.unsub(); CLOUD.unsub = null; } lsSet(REQ_KEY, null); hideGate(); cloudPull(true); }
+    else if (viaLink && firstState){ /* the link flow above shows its own screen */ }
+    else if (lsGet(EMAIL_KEY) && lsGet(REQ_KEY)){ showGate("sent", {email: lsGet(EMAIL_KEY)}); waitForHandOff(lsGet(REQ_KEY), lsGet(EMAIL_KEY)); }   // still waiting after a reload
+    else showGate("form");
     firstState = false;
   });
   document.addEventListener("visibilitychange", () => {
