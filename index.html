@@ -778,7 +778,31 @@ main,header.top{transition:margin-right .28s var(--ease)}
 .bigcount{display:inline-block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.bgfx canvas{display:none}}
 @media (max-width:719px){ .lrow .r{white-space:normal;max-width:116px;flex-shrink:0;line-height:1.5} }
+
+/* sign-in gate */
+body.gated{overflow:hidden}
+body.gated .nbtoggle,body.gated .nbhot,body.gated .nb{display:none!important}
+#gate{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:20px;background:radial-gradient(90% 60% at 50% 100%,#120c38 0%,rgba(5,4,13,.96) 65%);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:opacity .45s var(--ease)}
+#gate.out{opacity:0;pointer-events:none}
+#gate .gcard{width:min(440px,100%);text-align:center;padding:34px 28px 22px;border-radius:28px;background:var(--glass);border:1px solid var(--line-2);box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 60px rgba(110,80,250,.18)}
+#gate .glogo{width:58px;height:58px;margin:0 auto 18px;border-radius:18px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 10px 30px rgba(110,80,250,.45)}
+#gate h1{font-size:1.45em;margin:0 0 10px;letter-spacing:-.01em}
+#gate p{color:var(--muted);margin:0 0 14px;font-size:.95em}
+#gate p b{color:var(--text)}
+#gate form{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+#gate input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line-2);background:rgba(255,255,255,.05);color:var(--text);font:inherit;font-size:1em;outline:none}
+#gate input:focus{border-color:rgba(139,104,255,.7);box-shadow:0 0 0 4px rgba(139,104,255,.15)}
+#gate .btn.big{justify-content:center;width:100%}
+#gate .grow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+#gate .gerr{min-height:1.2em;margin-top:10px;color:var(--red);font-size:.88em}
+#gate .gbig{font-size:2.6em;margin-bottom:6px}
+#gate .gfoot{margin-top:18px;font-size:.75em;color:var(--faint)}
+#gate .gspin{width:34px;height:34px;margin:6px auto 16px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:var(--accent);animation:gspin .8s linear infinite}
+@keyframes gspin{to{transform:rotate(360deg)}}
 </style>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="dots"></div><canvas id="stars"></canvas></div>
@@ -858,14 +882,16 @@ const KEY = "mgmt-trainer-v1";
 const DAY_MS = 86400000;
 
 /* ---------- persistence: localStorage when allowed, memory otherwise ---------- */
-let memStore = null, storageOK = true;
+let memStore = null, storageOK = true, APP_READY = false, CLOUD_HOOK = null;
 function load(){
   try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch(e){ storageOK = false; }
   return memStore ? JSON.parse(memStore) : null;
 }
 function save(){
+  if (APP_READY) S.savedAt = Date.now();            // only real changes count as "newer" when syncing devices
   const raw = JSON.stringify(S); memStore = raw;
   try { localStorage.setItem(KEY, raw); } catch(e){ storageOK = false; }
+  if (CLOUD_HOOK) CLOUD_HOOK();
 }
 function fresh(){
   return {v:5, plan:{lastMixed:null, since:null}, xp:0, tick:0, q:{}, hist:{}, completed:[], secLog:{}, secLast:{}, readyAt:{}, mastered:{}, mist:{}, rev:{}, revTotal:0, ach:{}, streak:0, best:0, last:0, cp:{}, time:{}, days:{},
@@ -1823,6 +1849,7 @@ function openSettings(){
       <textarea id="ioText" placeholder="Exported progress appears here. To import, paste a backup here and press Import text." style="margin-top:10px"></textarea>
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-act="copyExport">Copy</button><button class="btn ghost" data-act="importText">Import text</button></div>
       ${storageOK ? "" : `<div class="warn">Browser storage is blocked here, so progress only lasts for this visit. Export a backup before closing.</div>`}</div>
+    ${CLOUD.user ? `<div class="row"><div>Account<div class="faint" style="font-size:.8em">Signed in as ${esc(CLOUD.user.email)} · progress syncs to every device</div></div><button class="btn ghost" data-act="signOut">Sign out</button></div>` : ""}
     <div class="row"><div>Reset all progress<div class="faint" style="font-size:.8em">XP, study time, history, mistakes and completed stages</div></div><button class="btn danger" data-act="reset">Reset…</button></div>
   </div></div>`;
   bindModal();
@@ -1837,6 +1864,7 @@ function bindModal(){
   document.querySelectorAll("#modalRoot [data-act]").forEach(el => el.addEventListener("click", () => {
     const a = el.dataset.act;
     if (a === "closeModal") closeModal();
+    else if (a === "signOut") signOut();
     else if (a === "toggleShuffle"){ S.settings.shuffle = !S.settings.shuffle; save(); openSettings(); }
     else if (a === "font"){ S.settings.font = el.dataset.f; save(); header(); openSettings(); }
     else if (a === "export"){ const txt = JSON.stringify(S); $("#ioText").value = txt;
@@ -2025,9 +2053,144 @@ function renderNotebook(){
   nbCount();
 })();
 
+
+/* ---------- account: IE email-link sign-in + cloud progress (Firebase) ---------- */
+// Students sign in with their IE email (a link arrives in Outlook). Progress is kept in Firestore
+// at progress/{uid} so it follows them to any device; localStorage stays as the fast local copy.
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAL41ing4Wd_RIHLVQScEKfiRGooPwYKDs",
+  authDomain: "managmenttrainer-703dd.firebaseapp.com",
+  projectId: "managmenttrainer-703dd",
+  storageBucket: "managmenttrainer-703dd.firebasestorage.app",
+  messagingSenderId: "352733349215",
+  appId: "1:352733349215:web:fffca9b2a178ad63c622ea"
+};
+const IE_EMAIL = /^[^\s@]+@(student\.)?ie\.edu$/i;
+const EMAIL_KEY = "mt-signin-email";
+const CLOUD = window.__CLOUD = {on:false, user:null, db:null, auth:null, timer:null, pulling:false};
+function gateEl(){ let g = document.getElementById("gate"); if (!g){ g = document.createElement("div"); g.id = "gate"; document.body.appendChild(g); } return g; }
+function hideGate(){ const g = document.getElementById("gate"); if (g){ g.classList.add("out"); setTimeout(() => g.remove(), 500); } document.body.classList.remove("gated"); }
+function gateShell(inner){
+  return `<div class="gcard"><div class="glogo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2h14v2"/></svg></div>${inner}
+    <div class="gfoot">Management Tools &amp; Principles · IE University</div></div>`;
+}
+function showGate(state, extra){
+  document.body.classList.add("gated");
+  const g = gateEl(); g.classList.remove("out");
+  const email = extra && extra.email || "";
+  if (state === "form" || state === "confirm"){
+    g.innerHTML = gateShell(`<h1>${state === "confirm" ? "Confirm your email" : `Sign in to <span class="gt">Management Trainer</span>`}</h1>
+      <p>${state === "confirm" ? "You opened the link on a different device or browser. Type the same IE email once more to finish signing in." : "Use your IE University email. We'll send a sign-in link to your Outlook, with no password needed. Your progress then follows you to any device."}</p>
+      <form id="gform" novalidate><input id="gmail" type="email" autocomplete="email" inputmode="email" placeholder="name@student.ie.edu" value="${esc(email)}" aria-label="IE email">
+      <button class="btn big" type="submit">${state === "confirm" ? "Finish signing in" : "Send me a sign-in link"} →</button></form>
+      <div class="gerr" id="gerr">${extra && extra.err ? esc(extra.err) : ""}</div>`);
+    const f = g.querySelector("#gform"), inp = g.querySelector("#gmail");
+    setTimeout(() => inp.focus(), 50);
+    f.addEventListener("submit", e => { e.preventDefault(); const v = inp.value.trim().toLowerCase();
+      if (!IE_EMAIL.test(v)){ g.querySelector("#gerr").textContent = "Please use your IE email (ending in @student.ie.edu or @ie.edu)."; shakeEl(inp); return; }
+      state === "confirm" ? finishLink(v) : sendLink(v); });
+  } else if (state === "sent"){
+    g.innerHTML = gateShell(`<div class="gbig">📬</div><h1>Check your Outlook</h1>
+      <p>We sent a sign-in link to <b>${esc(email)}</b>. Open it on this device to come straight back here, signed in.</p>
+      <p class="faint">Not there after a minute? Check <b>Junk Email</b> and the <b>Other</b> tab. The email comes from <b>noreply@managmenttrainer-703dd.firebaseapp.com</b>.</p>
+      <div class="grow"><button class="btn ghost" id="gresend">Resend link</button><button class="btn ghost" id="gother">Use another email</button></div>
+      <div class="gerr" id="gerr"></div>`);
+    g.querySelector("#gresend").onclick = () => sendLink(email, true);
+    g.querySelector("#gother").onclick = () => showGate("form");
+  } else if (state === "busy"){
+    g.innerHTML = gateShell(`<div class="gspin"></div><h1>${esc(extra && extra.msg || "Signing you in…")}</h1>`);
+  } else if (state === "offline"){
+    g.innerHTML = gateShell(`<h1>Can't reach the sign-in service</h1><p>Check your internet connection and try again. You can still study on this device; progress syncs once you sign in.</p>
+      <div class="grow"><button class="btn" id="gretry">Try again</button><button class="btn ghost" id="glocal">Study offline</button></div>`);
+    g.querySelector("#gretry").onclick = () => location.reload();
+    g.querySelector("#glocal").onclick = () => hideGate();
+  }
+}
+function linkSettings(){ return {url: location.origin + location.pathname, handleCodeInApp: true}; }
+function sendLink(email, again){
+  if (!again) showGate("busy", {msg:"Sending your link…"});
+  CLOUD.auth.sendSignInLinkToEmail(email, linkSettings()).then(() => {
+    try { localStorage.setItem(EMAIL_KEY, email); } catch(e){}
+    showGate("sent", {email}); if (again) toast("Link sent again");
+  }).catch(err => showGate("form", {email, err: friendlyAuthError(err)}));
+}
+function finishLink(email){
+  showGate("busy");
+  CLOUD.auth.signInWithEmailLink(email, location.href).then(() => {
+    try { localStorage.removeItem(EMAIL_KEY); } catch(e){}
+    history.replaceState(null, "", location.pathname);
+  }).catch(err => { history.replaceState(null, "", location.pathname); showGate("form", {email, err: friendlyAuthError(err)}); });
+}
+function friendlyAuthError(err){
+  const c = err && err.code || "";
+  if (c.includes("invalid-action-code") || c.includes("expired")) return "That link has expired or was already used. Send yourself a new one.";
+  if (c.includes("invalid-email")) return "That email address doesn't look right.";
+  if (c.includes("too-many-requests") || c.includes("quota")) return "Too many attempts. Wait a few minutes and try again.";
+  if (c.includes("network")) return "No connection. Check your internet and try again.";
+  return "Something went wrong (" + (c || "unknown") + "). Please try again.";
+}
+/* --- progress sync --- */
+const progRef = () => CLOUD.db.collection("progress").doc(CLOUD.user.uid);
+function cloudPush(now){
+  if (!CLOUD.user || CLOUD.pulling) return;
+  clearTimeout(CLOUD.timer);
+  const go_ = () => progRef().set({state: JSON.stringify(S), savedAt: S.savedAt || Date.now(), email: CLOUD.user.email, xp: S.xp})
+    .catch(e => console.warn("cloud save failed", e && e.code));
+  now ? go_() : (CLOUD.timer = setTimeout(go_, 1500));
+}
+function adopt(state){
+  CLOUD.pulling = true;
+  S = migrate(state); S.uid = CLOUD.user.uid; syncReady();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+  CLOUD.pulling = false; P = null; header(); go({name:"home"});
+}
+async function cloudPull(first){
+  let snap; try { snap = await progRef().get(); } catch(e){ console.warn("cloud load failed", e && e.code); if (first) toast("Couldn't load your cloud progress; using this device's copy"); return; }
+  const cloud = snap.exists ? (() => { try { return JSON.parse(snap.data().state); } catch(e){ return null; } })() : null;
+  const uid = CLOUD.user.uid;
+  if (!cloud){ S.uid = uid; save(); cloudPush(true); return; }                                  // first sign-in: upload this device's progress
+  if (S.uid && S.uid !== uid){ adopt(cloud); return; }                                          // this browser held someone else's progress
+  if (!S.uid){ if ((cloud.xp || 0) >= (S.xp || 0)) adopt(cloud); else { S.uid = uid; save(); cloudPush(true); } if (first) toast("Progress synced"); return; }
+  if ((cloud.savedAt || 0) > (S.savedAt || 0)){ adopt(cloud); if (!first) toast("Updated with progress from your other device"); }
+  else if ((S.savedAt || 0) > (cloud.savedAt || 0)) cloudPush(true);
+}
+function signOut(){
+  if (!CLOUD.auth) return;
+  cloudPush(true);
+  setTimeout(() => CLOUD.auth.signOut().then(() => {
+    try { localStorage.removeItem(KEY); } catch(e){}
+    S = fresh(); P = null; closeModal(); go({name:"home"}); header(); showGate("form");
+  }), 400);
+}
+function initCloud(){
+  if (!window.firebase || !firebase.initializeApp){ showGate("offline"); return; }
+  try { firebase.initializeApp(FIREBASE_CONFIG); } catch(e){}
+  CLOUD.auth = firebase.auth(); CLOUD.db = firebase.firestore(); CLOUD.on = true; CLOUD_HOOK = () => cloudPush();
+  showGate("busy", {msg:"Loading…"});
+  if (CLOUD.auth.isSignInWithEmailLink(location.href)){
+    let email = null; try { email = localStorage.getItem(EMAIL_KEY); } catch(e){}
+    email ? finishLink(email) : showGate("confirm");
+  }
+  let firstState = true;
+  CLOUD.auth.onAuthStateChanged(user => {
+    if (user && !IE_EMAIL.test(user.email || "")){ CLOUD.auth.signOut(); showGate("form", {err:"Only IE University emails can use this trainer."}); return; }
+    CLOUD.user = user;
+    if (user){ hideGate(); cloudPull(true); }
+    else if (!CLOUD.auth.isSignInWithEmailLink(location.href) || !firstState) showGate("form");
+    firstState = false;
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!CLOUD.user) return;
+    if (document.visibilityState === "hidden") cloudPush(true); else cloudPull(false);
+  });
+  addEventListener("pagehide", () => cloudPush(true));
+}
+
 if (!S.achInit){ checkAch(true); S.achInit = 1; }
 save(); // persist migrations (v5) right away
 render();
+APP_READY = true;
+initCloud();
 })();
 </script>
 </body>
