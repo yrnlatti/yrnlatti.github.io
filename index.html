@@ -797,6 +797,8 @@ body.gated .nbtoggle,body.gated .nbhot,body.gated .nb{display:none!important}
 #gate .gwait{display:inline-flex;align-items:center;gap:8px;margin:0 0 12px;font-size:.85em;color:var(--accent-2)}
 #gate .gwait span{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:gpulse 1.2s ease-in-out infinite}
 @keyframes gpulse{50%{opacity:.25;transform:scale(.7)}}
+#gate .gpin{font-size:3.2em;font-weight:800;letter-spacing:.12em;margin:6px 0 10px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+#gate input.gcodein{text-align:center;font-size:2em;font-weight:800;letter-spacing:.3em;padding:12px}
 #gate .grow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
 #gate .gerr{min-height:1.2em;margin-top:10px;color:var(--red);font-size:.88em}
 #gate .gbig{font-size:2.6em;margin-bottom:6px}
@@ -2070,7 +2072,7 @@ const FIREBASE_CONFIG = {
   appId: "1:352733349215:web:fffca9b2a178ad63c622ea"
 };
 const IE_EMAIL = /^[^\s@]+@(student\.)?ie\.edu$/i;
-const EMAIL_KEY = "mt-signin-email", REQ_KEY = "mt-signin-req";
+const EMAIL_KEY = "mt-signin-email", REQ_KEY = "mt-signin-req", PIN_KEY = "mt-signin-pin";
 const lsGet = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch(e){} };
 const newReqId = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
@@ -2102,13 +2104,30 @@ function showGate(state, extra){
       if (!IE_EMAIL.test(v)){ g.querySelector("#gerr").textContent = "Please use your IE email (ending in @student.ie.edu or @ie.edu)."; shakeEl(inp); return; }
       state === "confirm" ? finishLink(v) : sendLink(v); });
   } else if (state === "sent"){
-    g.innerHTML = gateShell(`<div class="gbig">📬</div><h1>Check your Outlook</h1><div class="gwait"><span></span>Waiting for you to tap the link…</div>
-      <p>We sent a link to <b>${esc(email)}</b>. Open the email on your phone (or here) and tap the link. <b>Keep this page open</b>: it lets you in automatically.</p>
+    g.innerHTML = gateShell(`<h1>Check your Outlook</h1>
+      <p>We sent a link to <b>${esc(email)}</b>. Open it on your phone and type this number:</p>
+      <div class="gpin" aria-label="Your number">${esc(lsGet(PIN_KEY) || "")}</div>
+      <div class="gwait"><span></span>Keep this page open: it lets you in as soon as the number is confirmed</div>
+      <p class="faint" style="margin-top:4px">Opening the link on this computer works too, with no number needed.</p>
       <p class="faint">Not there after a minute? Check <b>Junk Email</b> and the <b>Other</b> tab. The email comes from <b>noreply@managmenttrainer-703dd.firebaseapp.com</b>.</p>
       <div class="grow"><button class="btn ghost" id="gresend">Resend link</button><button class="btn ghost" id="gother">Use another email</button></div>
       <div class="gerr" id="gerr"></div>`);
     g.querySelector("#gresend").onclick = () => sendLink(email, true);
-    g.querySelector("#gother").onclick = () => { if (CLOUD.unsub){ CLOUD.unsub(); CLOUD.unsub = null; } lsSet(REQ_KEY, null); lsSet(EMAIL_KEY, null); showGate("form"); };
+    g.querySelector("#gother").onclick = () => { if (CLOUD.unsub){ CLOUD.unsub(); CLOUD.unsub = null; } lsSet(REQ_KEY, null); lsSet(EMAIL_KEY, null); lsSet(PIN_KEY, null); showGate("form"); };
+  } else if (state === "code"){
+    g.innerHTML = gateShell(`<h1>Confirm it's you</h1>
+      <p>Type the <b>2-digit number</b> shown on the computer where you asked to sign in.</p>
+      <form id="gcodef" novalidate><input id="gcode" class="gcodein" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="one-time-code" placeholder="00" aria-label="Number on your computer">
+      <button class="btn big" type="submit">Let my computer in →</button></form>
+      <div class="gerr" id="gerr">${extra && extra.err ? esc(extra.err) : ""}</div>
+      <p class="faint" style="margin-top:12px">Didn't ask to sign in? Ignore this: nobody gets in without the number.</p>
+      <div class="grow"><button class="btn ghost" id="ghere">Sign in on this device instead</button></div>`);
+    const f = g.querySelector("#gcodef"), inp = g.querySelector("#gcode");
+    setTimeout(() => inp.focus(), 50);
+    f.addEventListener("submit", e => { e.preventDefault(); const v = inp.value.trim();
+      if (!/^[0-9]{2}$/.test(v)){ g.querySelector("#gerr").textContent = "Type the 2 digits shown on your computer."; shakeEl(inp); return; }
+      handOff(extra.req, v); });
+    g.querySelector("#ghere").onclick = () => showGate("confirm");
   } else if (state === "choose"){
     g.innerHTML = gateShell(`<div class="gbig">🔐</div><h1>Where do you want to sign in?</h1>
       <p>You opened the sign-in link on a different device from the one where you asked for it.</p>
@@ -2117,8 +2136,8 @@ function showGate(state, extra){
     g.querySelector("#gthere").onclick = () => handOff(extra.req);
     g.querySelector("#ghere").onclick = () => showGate("confirm");
   } else if (state === "handed"){
-    g.innerHTML = gateShell(`<div class="gbig">✅</div><h1>Email verified</h1>
-      <p>Go back to the computer where you asked for the link. It's letting you in now. You can close this tab.</p>
+    g.innerHTML = gateShell(`<div class="gbig">✅</div><h1>Confirmed</h1>
+      <p>Go back to your computer: it's letting you in now. You can close this tab.</p>
       <div class="grow"><button class="btn ghost" id="galso">Use the trainer on this device too</button></div>`);
     g.querySelector("#galso").onclick = () => showGate("form");
   } else if (state === "busy"){
@@ -2133,9 +2152,11 @@ function showGate(state, extra){
 function linkSettings(req){ return {url: location.origin + location.pathname + "?r=" + req, handleCodeInApp: true}; }
 function sendLink(email, again){
   if (!again) showGate("busy", {msg:"Sending your link…"});
-  const req = newReqId();
-  CLOUD.auth.sendSignInLinkToEmail(email, linkSettings(req)).then(() => {
-    lsSet(EMAIL_KEY, email); lsSet(REQ_KEY, req);
+  const req = newReqId(), pin = String(10 + crypto.getRandomValues(new Uint8Array(1))[0] % 90);
+  // the number lives in pins/{req}, which nobody can read back; only the security rules compare against it
+  Promise.all([CLOUD.db.collection("pins").doc(req).set({pin}), CLOUD.db.collection("logins").doc(req).set({t: Date.now()})])
+  .then(() => CLOUD.auth.sendSignInLinkToEmail(email, linkSettings(req))).then(() => {
+    lsSet(EMAIL_KEY, email); lsSet(REQ_KEY, req); lsSet(PIN_KEY, pin);
     showGate("sent", {email}); if (again) toast("Link sent again");
     waitForHandOff(req, email);
   }).catch(err => showGate("form", {email, err: friendlyAuthError(err)}));
@@ -2148,21 +2169,24 @@ function waitForHandOff(req, email){
     const d = snap.exists && snap.data(); if (!d || !d.link) return;
     CLOUD.unsub(); CLOUD.unsub = null; showGate("busy");
     CLOUD.auth.signInWithEmailLink(email, d.link)
-      .then(() => { ref.delete().catch(() => {}); lsSet(EMAIL_KEY, null); lsSet(REQ_KEY, null); })
+      .then(() => { ref.delete().catch(() => {}); lsSet(EMAIL_KEY, null); lsSet(REQ_KEY, null); lsSet(PIN_KEY, null); })
       .catch(err => showGate("form", {email, err: friendlyAuthError(err)}));
   }, () => {});
 }
 /* phone side: hand the opened link to the computer that asked */
-function handOff(req){
-  showGate("busy", {msg:"Verifying your email…"});
-  CLOUD.db.collection("logins").doc(req).set({link: location.href, t: Date.now()})
+function handOff(req, code){
+  showGate("busy", {msg:"Checking the number…"});
+  const link = CLOUD.linkHref || location.href;
+  CLOUD.db.collection("logins").doc(req).update({link, code})
     .then(() => { history.replaceState(null, "", location.pathname); showGate("handed"); })
-    .catch(() => showGate("confirm", {err:"We couldn't reach the computer that asked. Type your IE email to sign in on this device instead."}));
+    .catch(e => showGate("code", {req, err: e && e.code === "permission-denied"
+      ? "That number doesn't match. Check the number on your computer and try again."
+      : "We couldn't reach the computer that asked. Check your connection and try again."}));
 }
 function finishLink(email){
   showGate("busy");
   CLOUD.auth.signInWithEmailLink(email, location.href).then(() => {
-    lsSet(EMAIL_KEY, null); lsSet(REQ_KEY, null);
+    lsSet(EMAIL_KEY, null); lsSet(REQ_KEY, null); lsSet(PIN_KEY, null);
     history.replaceState(null, "", location.pathname);
   }).catch(err => { history.replaceState(null, "", location.pathname); showGate("form", {email, err: friendlyAuthError(err)}); });
 }
@@ -2216,14 +2240,14 @@ function initCloud(){
   if (viaLink){
     const email = lsGet(EMAIL_KEY), req = linkReqId();
     if (email && (!req || req === lsGet(REQ_KEY))) finishLink(email);   // same browser that asked: sign in right here
-    else if (req) handOff(req);                                         // another device: verify and let the asking computer in
+    else if (req){ CLOUD.linkHref = location.href; showGate("code", {req}); }   // another device: a person must type the computer's number (link scanners can't)
     else showGate("confirm");
   }
   let firstState = true;
   CLOUD.auth.onAuthStateChanged(user => {
     if (user && !IE_EMAIL.test(user.email || "")){ CLOUD.auth.signOut(); showGate("form", {err:"Only IE University emails can use this trainer."}); return; }
     CLOUD.user = user;
-    if (user){ if (CLOUD.unsub){ CLOUD.unsub(); CLOUD.unsub = null; } lsSet(REQ_KEY, null); hideGate(); cloudPull(true); }
+    if (user){ if (CLOUD.unsub){ CLOUD.unsub(); CLOUD.unsub = null; } lsSet(REQ_KEY, null); lsSet(PIN_KEY, null); hideGate(); cloudPull(true); }
     else if (viaLink && firstState){ /* the link flow above shows its own screen */ }
     else if (lsGet(EMAIL_KEY) && lsGet(REQ_KEY)){ showGate("sent", {email: lsGet(EMAIL_KEY)}); waitForHandOff(lsGet(REQ_KEY), lsGet(EMAIL_KEY)); }   // still waiting after a reload
     else showGate("form");
