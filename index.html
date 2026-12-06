@@ -1249,9 +1249,11 @@ const ACH = [
   {id:"days",    e:"📅", n:"Consistent",        d:"Study on 5 different days",               p:() => [daysStudied(), 5]},
   {id:"title",   e:"🎯", n:"Director's chair",  d:"Reach the Director title",                p:() => [rankInfo(S.xp).level, 8]}
 ];
+const ACH_SHOWN = new Set();   // achievements already celebrated in this visit: never animate (or pay XP) twice
 function checkAch(silent){
   S.ach = S.ach || {}; let got = 0;
-  ACH.forEach(a => { if (S.ach[a.id]) return; const [v, need] = a.p(); if (v >= need){ S.ach[a.id] = Date.now(); got++; if (!silent){ celebrate({kind:"ach", a}); S.xp += 25; } } });
+  ACH.forEach(a => { if (S.ach[a.id]) return; const [v, need] = a.p(); if (v >= need){ S.ach[a.id] = Date.now(); got++;
+    if (!silent && !ACH_SHOWN.has(a.id)){ ACH_SHOWN.add(a.id); celebrate({kind:"ach", a}); S.xp += 25; } } });
   if (got){ save(); if (!silent) setTimeout(header, 50); }
 }
 
@@ -1690,7 +1692,10 @@ function quizHTML(){
   if (examMode){
     const last = P.i === P.list.length - 1;
     buttons = `<div class="bts">${P.i>0?`<button class="btn ghost" data-act="prev">← Back</button>`:""}${last?`<button class="btn" data-act="finish">Finish and correct</button>`:`<button class="btn" data-act="next">Next →</button>`}</div>`;
-  } else if (answered) buttons = `<button class="btn" data-act="next">Next →</button>`;
+  } else {
+    const canBack = P.past && P.past.length;
+    buttons = (canBack || answered) ? `<div class="bts">${canBack ? `<button class="btn ghost" data-act="prev" title="Shortcut: ←">← Previous</button>` : ""}${answered ? `<button class="btn" data-act="next">Next →</button>` : ""}</div>` : "";
+  }
   const back = P.mode==="review" ? "mistakes\" data-tab=\"" + (P.tab||"open") : "home";
   const sessTxt = q.session ? "S"+q.session : "PM";
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="${back}" aria-label="Back">←</button><div class="caps">${esc(P.title)}</div></div>
@@ -1698,7 +1703,7 @@ function quizHTML(){
     <section class="card qcard">
       <div class="qhead"><div class="badge">${sessTxt}</div><div><div class="tp">${esc(q.topic)}</div><div class="ml">${esc(s.title)}${q.session?" · Session "+q.session:""}</div></div><span class="chips2">${COV_LABEL[q.cov]?`<span class="chip cov cov-${q.cov}" title="${COV_LABEL[q.cov][1]}">${COV_LABEL[q.cov][0]}</span>`:""}<span class="chip">${TYPE_LABEL[q.type]||q.type}</span></span></div>
       <p class="qtext">${esc(q.question)}</p>${opts}${expl}
-      <div class="qfoot"><span class="kbd"><span>1</span>–<span>4</span> answer · <span>Enter</span> next</span>${buttons}</div>
+      <div class="qfoot"><span class="kbd"><span>1</span>–<span>4</span> answer · <span>Enter</span> next · <span>←</span> previous</span>${buttons}</div>
     </section>
     <div class="card linkcard" data-act="lesson" data-stage="${q.stage}" role="button" tabindex="0"><div><div class="caps">Lesson · ${esc(s.title)}</div><div class="muted" style="font-size:.88em">${sessLabel(s.sessions)}</div></div><span style="font-size:1.4em;color:var(--muted)">›</span></div></div>`;
 }
@@ -1753,14 +1758,25 @@ function next(){
     if (P.i < P.list.length - 1){ P.i++; P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0); }
     return;
   }
+  if (P.ahead && P.ahead.length){                       // came back from looking at earlier questions
+    P.past.push(c); P.cur = P.ahead.pop(); if (V.name === "quiz") P.i++;
+    FX = {kind:"swap"}; render(); window.scrollTo(0,0); return;
+  }
   if (c.picked === null) return;
   if (c.picked !== c.q.answer){ const l0 = rankInfo(S.xp).level; addXP(2); levelCheck(l0); save(); }
+  (P.past = P.past || []).push(c); if (P.past.length > 30) P.past.shift();
   if (V.name === "practice"){ P.cur = present(pickQuestion(P.pool, c.q.id)); FX = {kind:"swap"}; render(); window.scrollTo(0,0); return; }
   P.i++;
   if (P.i >= P.list.length){ finishList(); return; }
   P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0);
 }
-function prev(){ cancelAuto(); if (P.i > 0){ P.i--; P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0); } }
+function prev(){ cancelAuto();
+  if (!(V.name === "quiz" && !P.feedback)){                // practice modes: look back at answered questions
+    if (!P.past || !P.past.length) return;
+    (P.ahead = P.ahead || []).push(P.cur); P.cur = P.past.pop(); if (V.name === "quiz") P.i--;
+    FX = {kind:"swap"}; render(); window.scrollTo(0,0); return;
+  }
+  if (P.i > 0){ P.i--; P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0); } }
 function finishList(timeUp){
   const lvl0 = rankInfo(S.xp).level;
   if (!P.feedback){
@@ -2013,6 +2029,8 @@ document.addEventListener("keydown", e => {
   if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const exam = V.name === "quiz" && !P.feedback;
   if ((e.key === "g" || e.key === "G") && !exam){ e.preventDefault(); guessed(); return; }
+  if (e.key === "ArrowLeft"){ e.preventDefault(); prev(); return; }
+  if (e.key === "ArrowRight" && (exam || P.cur.picked !== null)){ e.preventDefault(); if (!exam || P.i < P.list.length-1) next(); return; }
   if (/^[1-4]$/.test(e.key) && (exam || P.cur.picked === null)){ e.preventDefault(); answer(P.cur.order[+e.key - 1]); }
   else if (e.key === "Enter" || (e.key === " " && !exam)){
     if (exam){ e.preventDefault(); if (P.i < P.list.length-1) next(); }
@@ -2209,15 +2227,25 @@ const progRef = () => CLOUD.db.collection("progress").doc(CLOUD.user.uid);
 function cloudPush(now){
   if (!CLOUD.user || CLOUD.pulling) return;
   clearTimeout(CLOUD.timer);
-  const go_ = () => progRef().set({state: JSON.stringify(S), savedAt: S.savedAt || Date.now(), email: CLOUD.user.email, xp: S.xp})
-    .catch(e => console.warn("cloud save failed", e && e.code));
+  const go_ = () => progRef().get().then(snap => {
+      const cloudAt = snap.exists ? (snap.data().savedAt || 0) : 0;
+      if (cloudAt > (S.savedAt || 0)){   // someone else (another tab/device) saved newer progress: take it instead of overwriting it
+        try { adopt(JSON.parse(snap.data().state)); } catch(e){}
+        return;
+      }
+      return progRef().set({state: JSON.stringify(S), savedAt: S.savedAt || Date.now(), email: CLOUD.user.email, xp: S.xp});
+    }).catch(e => console.warn("cloud save failed", e && e.code));
   now ? go_() : (CLOUD.timer = setTimeout(go_, 1500));
 }
+function mergeAch(into, from){ Object.entries(from || {}).forEach(([k, t]) => { if (!into[k] || t < into[k]) into[k] = t; }); return into; }
 function adopt(state){
   CLOUD.pulling = true;
-  S = migrate(state); S.uid = CLOUD.user.uid; syncReady();
+  const mine = S.ach || {};
+  S = migrate(state); S.ach = mergeAch(S.ach || {}, mine); S.uid = CLOUD.user.uid; syncReady();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
-  CLOUD.pulling = false; P = null; header(); go({name:"home"});
+  CLOUD.pulling = false; header();
+  if (V.name === "quiz" || V.name === "practice") return;   // never pull someone out of a question they're answering
+  P = null; render(true);
 }
 async function cloudPull(first){
   let snap; try { snap = await progRef().get(); } catch(e){ console.warn("cloud load failed", e && e.code); if (first) toast("Couldn't load your cloud progress; using this device's copy"); return; }
@@ -2237,6 +2265,14 @@ function signOut(){
     S = fresh(); P = null; closeModal(); go({name:"home"}); header(); showGate("form");
   }), 400);
 }
+/* another tab of this browser saved progress: take it, so a stale tab never writes old progress back */
+addEventListener("storage", e => {
+  if (e.key !== KEY || !e.newValue) return;
+  try { const d = JSON.parse(e.newValue); if ((d.savedAt || 0) <= (S.savedAt || 0)) return;
+    const mine = S.ach || {}; S = migrate(d); S.ach = mergeAch(S.ach || {}, mine); syncReady(); memStore = e.newValue; header();
+    if (V.name !== "quiz" && V.name !== "practice") render(true);
+  } catch(err){}
+});
 function initCloud(){
   if (!window.firebase || !firebase.initializeApp){ showGate("offline"); return; }
   try { firebase.initializeApp(FIREBASE_CONFIG); } catch(e){}
