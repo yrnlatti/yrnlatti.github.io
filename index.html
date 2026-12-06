@@ -806,6 +806,10 @@ body.gated .nbtoggle,body.gated .nbhot,body.gated .nb{display:none!important}
 #gate .gfoot{margin-top:18px;font-size:.75em;color:var(--faint)}
 #gate .gspin{width:34px;height:34px;margin:6px auto 16px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:var(--accent);animation:gspin .8s linear infinite}
 @keyframes gspin{to{transform:rotate(360deg)}}
+
+/* auto-advance: the Next button fills up while it counts down */
+.btn.autofill{background-image:linear-gradient(90deg,rgba(255,255,255,.28) 50%,transparent 50%),var(--grad);background-size:200% 100%,100% 100%;background-position:100% 0,0 0;animation:autofill var(--auto,1600ms) linear forwards}
+@keyframes autofill{to{background-position:0 0,0 0}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -902,7 +906,7 @@ function save(){
 }
 function fresh(){
   return {v:5, plan:{lastMixed:null, since:null}, xp:0, tick:0, q:{}, hist:{}, completed:[], secLog:{}, secLast:{}, readyAt:{}, mastered:{}, mist:{}, rev:{}, revTotal:0, ach:{}, streak:0, best:0, last:0, cp:{}, time:{}, days:{},
-          settings:{shuffle:true, font:"m"}, notes:[], sel:{midterm:BLOCKS[0].stages[0], final:BLOCKS[1].stages[0]}};
+          settings:{shuffle:true, font:"m", autoNext:false}, notes:[], sel:{midterm:BLOCKS[0].stages[0], final:BLOCKS[1].stages[0]}};
 }
 function migrate(d){
   const s = Object.assign(fresh(), d || {});
@@ -1657,7 +1661,7 @@ function quizHTML(){
 }
 function answer(oi){
   const c = P.cur;
-  if (V.name === "quiz" && !P.feedback){ P.picks[P.i] = oi; FX = {kind:"pick", oi}; render(true); return; }
+  if (V.name === "quiz" && !P.feedback){ P.picks[P.i] = oi; FX = {kind:"pick", oi}; render(true); if (P.i < P.list.length - 1) scheduleAuto(AUTO_MS.pick); return; }
   if (c.picked !== null) return;
   c.picked = oi; const q = c.q, ok = oi === q.answer;
   FX = {kind:"answer", oi, ok};
@@ -1671,9 +1675,12 @@ function answer(oi){
   } else if (P.mode === "pairs"){ P.n++; if (ok) P.right++; }
   else { P.answers[P.i] = ok; }
   if (P.mode === "stage") S.lastStage = P.stage;
+  const party = !!FX.confetti;                       // render() consumes FX, so read it first
   levelCheck(lvl0); checkAch(); save(); render(true);
+  if (ok && !party) scheduleAuto(AUTO_MS.right);
 }
 function guessed(){
+  cancelAuto();
   const c = P && P.cur; if (!c || c.picked === null || c.picked !== c.q.answer || c.guessed) return;
   if (V.name === "quiz" && !P.feedback) return;
   const q = c.q, r = S.q[q.id]; if (r){ r.st = 0; r.c = Math.max(0, r.c - 1); r.w++; }
@@ -1685,7 +1692,19 @@ function guessed(){
   S.mist[q.id] = {t:Date.now(), w:1, g:1}; c.guessed = true; c.moved = null;
   save(); render(true); toast("🤞 Added to Mistakes so it comes back");
 }
+/* auto-advance (Settings): after a correct answer go on by itself; wrong answers wait so the explanation can be read */
+let AUTO_T = null;
+const AUTO_MS = {right:1600, pick:450};
+function cancelAuto(){ clearTimeout(AUTO_T); AUTO_T = null; document.querySelectorAll(".btn.autofill").forEach(b => b.classList.remove("autofill")); }
+function scheduleAuto(ms){
+  cancelAuto(); if (!S.settings.autoNext || !P) return;
+  const cur = P.cur;
+  const b = document.querySelector('[data-act="next"]'); if (b){ b.style.setProperty("--auto", ms + "ms"); b.classList.add("autofill"); }
+  AUTO_T = setTimeout(() => { AUTO_T = null;
+    if (P && P.cur === cur && !fxOpen() && !$("#modalRoot").innerHTML && (V.name === "quiz" || V.name === "practice")) next(); }, ms);
+}
 function next(){
+  cancelAuto();
   const c = P.cur;
   if (V.name === "quiz" && !P.feedback){
     if (P.i < P.list.length - 1){ P.i++; P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0); }
@@ -1698,7 +1717,7 @@ function next(){
   if (P.i >= P.list.length){ finishList(); return; }
   P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0);
 }
-function prev(){ if (P.i > 0){ P.i--; P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0); } }
+function prev(){ cancelAuto(); if (P.i > 0){ P.i--; P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0); } }
 function finishList(timeUp){
   const lvl0 = rankInfo(S.xp).level;
   if (!P.feedback){
@@ -1849,6 +1868,7 @@ function openSettings(){
   const f = S.settings.font;
   $("#modalRoot").innerHTML = `<div class="modal" data-act="closeModal"><div class="card" onclick="event.stopPropagation()" role="dialog" aria-label="Settings">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:1.2em">Settings</h2><button class="round" data-act="closeModal" aria-label="Close">✕</button></div>
+    <div class="row"><div>Auto-advance to the next question<div class="faint" style="font-size:.8em">After a correct answer, move on by itself. Wrong answers wait so you can read the explanation.</div></div><button class="switch ${S.settings.autoNext?"on":""}" data-act="toggleAutoNext" aria-label="Toggle auto-advance"><i></i></button></div>
     <div class="row"><div>Shuffle answer options<div class="faint" style="font-size:.8em">New order every time a question appears</div></div><button class="switch ${S.settings.shuffle?"on":""}" data-act="toggleShuffle" aria-label="Toggle shuffle"><i></i></button></div>
     <div class="row"><div>Font size</div><div class="seg3">${["s","m","l"].map(k=>`<button class="${f===k?"on":""}" data-act="font" data-f="${k}">${k==="s"?"Small":k==="m"?"Medium":"Large"}</button>`).join("")}</div></div>
     <div class="row" style="display:block"><div style="margin-bottom:8px">Backup</div>
@@ -1872,6 +1892,7 @@ function bindModal(){
     const a = el.dataset.act;
     if (a === "closeModal") closeModal();
     else if (a === "signOut") signOut();
+    else if (a === "toggleAutoNext"){ S.settings.autoNext = !S.settings.autoNext; save(); if (!S.settings.autoNext) cancelAuto(); openSettings(); toast(S.settings.autoNext ? "Auto-advance on" : "Auto-advance off"); }
     else if (a === "toggleShuffle"){ S.settings.shuffle = !S.settings.shuffle; save(); openSettings(); }
     else if (a === "font"){ S.settings.font = el.dataset.f; save(); header(); openSettings(); }
     else if (a === "export"){ const txt = JSON.stringify(S); $("#ioText").value = txt;
