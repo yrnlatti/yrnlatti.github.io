@@ -2086,7 +2086,7 @@ function gateEl(){ let g = document.getElementById("gate"); if (!g){ g = documen
 function hideGate(){ const g = document.getElementById("gate"); if (g){ g.classList.add("out"); setTimeout(() => g.remove(), 500); } document.body.classList.remove("gated"); }
 function gateShell(inner){
   return `<div class="gcard"><div class="glogo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2h14v2"/></svg></div>${inner}
-    <div class="gfoot">Management Tools &amp; Principles · IE University</div></div>`;
+    <div class="gfoot">Management Tools &amp; Principles · IE University · sign-in v4 (number match)</div></div>`;
 }
 function showGate(state, extra){
   document.body.classList.add("gated");
