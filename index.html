@@ -1000,7 +1000,7 @@ function sectionChecks(n){
   const needSeen = Math.ceil(LV.cover * qs.length);
   const checks = [
     {k:"cover", ok: seen >= needSeen && !thin.length, label:"Coverage",
-     detail: seen < needSeen ? `${seen}/${needSeen} questions seen` : thin.length ? `${thin.length} topic${thin.length===1?"":"s"} tried < 2×` : `${seen}/${qs.length} seen, every topic 2×`},
+     detail: seen < needSeen ? `${seen} of ${qs.length} seen (${needSeen} needed for Ready)` : thin.length ? `${thin.length} topic${thin.length===1?"":"s"} tried < 2×` : `${seen}/${qs.length} seen, every topic 2×`},
     {k:"acc", ok: log.length >= LV.accN && right >= LV.acc * LV.accN, label:"Last 20",
      detail: log.length < LV.accN ? `${log.length}/20 answered` : `${right}/20 right (need 16)`},
     {k:"topics", ok: !weak.length, label:"No weak topic",
