@@ -341,8 +341,8 @@ mark.kw{background:linear-gradient(100deg,rgba(139,92,246,.28),rgba(139,104,255,
 
 /* ---------- practice ---------- */
 .goal{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.goal .segs{display:flex;gap:5px;flex-wrap:wrap}
-.goal .seg{width:22px;height:9px;border-radius:99px;background:rgba(255,255,255,.09)}
+.goal .segs{display:flex;gap:4px;flex:1 1 240px;max-width:460px;min-width:160px}
+.goal .seg{flex:1 1 0;min-width:5px;height:9px;border-radius:99px;background:rgba(255,255,255,.09)}
 .goal .seg.g{background:var(--green);box-shadow:0 0 10px rgba(52,211,153,.5)} .goal .seg.r{background:var(--red);box-shadow:0 0 10px rgba(251,113,133,.45)} .goal .seg.p{background:var(--grad)}
 .goal .right{margin-left:auto;color:var(--muted);font-size:.88em}
 .streak{display:inline-flex;align-items:center;gap:4px;font-weight:800;color:var(--orange)}
@@ -654,7 +654,7 @@ main,header.top{transition:margin-right .28s var(--ease)}
   .wsec{grid-template-columns:10px minmax(0,1fr) minmax(40px,1fr) auto;gap:8px}
   .goal{gap:8px 10px;font-size:.92em}
   .goal .right{margin-left:0;width:100%}
-  .goal .seg{width:16px}
+  .goal .segs{flex-basis:100%;max-width:none;order:3} .goal .seg{height:8px}
   .qhead{margin-bottom:12px}
   .badge{width:38px;height:38px;border-radius:12px}
   .opt{padding:13px 12px;gap:10px;border-radius:15px}
@@ -902,7 +902,7 @@ const RANKS = [
 const COV_W = {core:2.2, slides:1, reading:1, thin:0.4}, covW = q => COV_W[q.cov] || 1;
 const COV_LABEL = {core:["Slides + reading","Covered in both the slides and the required reading: very likely on the exam"], slides:["Slides","Covered in the slides"], reading:["Reading","Covered in the required reading (book chapter, case or note)"]};
 const TYPE_LABEL = {scenario:"Scenario",definition:"Definition",trap:"Trap",application:"Application",compare:"Compare",book:"Book",exam:"Past exam"};
-const GOAL_N = 10, GOAL_K = 8, PASS = 0.7, MIXED_N = 50, MIXED_SECS = 70*60;
+const GOAL_N = 20, GOAL_K = 16, PASS = 0.7, MIXED_N = 50, MIXED_SECS = 70*60;
 const EXAM_AT = new Date("2026-12-16T09:30:00+01:00");
 // Share of the 50-question Mixed test per session. Equal by default. Edit if the professor
 // says otherwise. S13 (simulation) and sessions with no questions are excluded.
@@ -981,7 +981,7 @@ const lastTen = n => (S.hist[n] || []).slice(-GOAL_N);
 const goalMet = n => lastTen(n).filter(x=>x).length >= GOAL_K;
 
 /* ---------- section levels: Practiced → Ready → Mastered (→ Needs review) ---------- */
-// Practiced = 8 of the last 10 in section practice (the old "complete").
+// Practiced = 16 of the last 20 in section practice (raised from 8/10 in Dec 2026).
 // Ready     = all five checks below pass.
 // Mastered  = Ready, then ≥ 12/15 on a mastery check taken at least one day after becoming Ready.
 // Review    = Mastered, but not practiced for 7 days or more than 5 revised mistakes are due.
@@ -1054,7 +1054,7 @@ function nextStepText(n){
   if (lv === "ready"){ const at = checkUnlockAt(n);
     return Date.now() >= at ? "Ready. Take the 15-question mastery check (12/15 to pass)." : `Ready. The mastery check unlocks ${new Date(at).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})}.`; }
   const first = sectionChecks(n).checks.find(c => !c.ok);
-  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Start with 8 of your last 10 right to reach Practiced.`;
+  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Get ${GOAL_K} of your last ${GOAL_N} right in section practice to reach Practiced.`;
 }
 function readyCelebrate(n){
   addXP(75, "Section ready"); FX.confetti = 110;
@@ -1228,7 +1228,7 @@ const ACH = [
   {id:"s5",      e:"🔥", n:"On fire",           d:"5 right answers in a row",                p:() => [S.best, 5]},
   {id:"s10",     e:"⚡", n:"Unstoppable",       d:"10 right answers in a row",               p:() => [S.best, 10]},
   {id:"s25",     e:"🌋", n:"Volcanic",          d:"25 right answers in a row",               p:() => [S.best, 25]},
-  {id:"l1",      e:"📖", n:"Section cleared",   d:"Complete your first section (8 of 10)",   p:() => [S.completed.length, 1]},
+  {id:"l1",      e:"📖", n:"Section cleared",   d:"Practice a section to 16 of your last 20",   p:() => [S.completed.length, 1]},
   {id:"l5",      e:"🗺️", n:"Explorer",          d:"Complete 5 sections",                     p:() => [S.completed.length, 5]},
   {id:"mid",     e:"🎓", n:"Midterm ready",     d:"Complete every midterm section",          p:() => [midStages().filter(n => S.completed.includes(n)).length, midStages().length]},
   {id:"ready1",  e:"⭐", n:"Exam-ready",        d:"Get a section to Ready (all five checks)", p:() => [STAGES.filter(s => isReadyPlus(s.stage)).length, 1]},
@@ -1470,7 +1470,7 @@ function homeHTML(){
   const mk = S.cp.mock || {}, mk2 = S.cp.mock2 || {}, mx = S.cp.mixed || {}, p1 = PAPER(1).length, p2 = PAPER(2).length;
   const menus = `<div class="menus"><div class="stack" style="gap:18px;min-width:0">
     <div class="menu"><h2 class="sec">Learn</h2><div class="mlist">
-      ${menuItem("lessons", icon.lessons, "Lessons", `One lesson per slide deck, in class order: read, then practice to 8 of 10 · ${done}/${STAGES.length} done`)}
+      ${menuItem("lessons", icon.lessons, "Lessons", `One lesson per slide deck, in class order: read, then practice to 16 of 20 · ${done}/${STAGES.length} done`)}
       ${menuItem("glossary", icon.gloss, "Glossary", `${GLOSS.length} key terms from the lessons, searchable`)}
       ${menuItem("ach", icon.trophy, "Titles & achievements", `${Object.keys(S.ach||{}).length}/${ACH.length} achievements · ${RANKS.length} titles to earn`)}
     </div></div>
@@ -1565,7 +1565,7 @@ function renderItem(item, unit){
 
 function lessonsHTML(){
   return `<div class="ltop"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Lessons · class order</div></div>
-  <section class="card">${STAGES.map(s => `<div class="lrow ${S.completed.includes(s.stage)?"done":""} lv-${sectionLevel(s.stage)}" data-act="lesson" data-stage="${s.stage}" role="button" tabindex="0"><div class="n">${LV_ICON[sectionLevel(s.stage)] || s.stage}</div><div><div class="t">${esc(s.title)}</div><div class="s">${sessLabel(s.sessions)} · ${s.parts.map(p=>esc(p.short)).join(" · ")} · ${s.questions.length} questions</div></div><div class="r">${levelPill(s.stage) || `<span class="lvpill lv-none">Not started</span>`} ${rateChip(s.stage)}<br>${stageSeen(s.stage)}/${s.questions.length} seen · ${lastTen(s.stage).filter(x=>x).length}/10 recent</div></div>`).join("")}</section>`;
+  <section class="card">${STAGES.map(s => `<div class="lrow ${S.completed.includes(s.stage)?"done":""} lv-${sectionLevel(s.stage)}" data-act="lesson" data-stage="${s.stage}" role="button" tabindex="0"><div class="n">${LV_ICON[sectionLevel(s.stage)] || s.stage}</div><div><div class="t">${esc(s.title)}</div><div class="s">${sessLabel(s.sessions)} · ${s.parts.map(p=>esc(p.short)).join(" · ")} · ${s.questions.length} questions</div></div><div class="r">${levelPill(s.stage) || `<span class="lvpill lv-none">Not started</span>`} ${rateChip(s.stage)}<br>${stageSeen(s.stage)}/${s.questions.length} seen · ${lastTen(s.stage).filter(x=>x).length}/${GOAL_N} recent</div></div>`).join("")}</section>`;
 }
 function lessonHTML(n){
   const s = stageOf(n), next = stageOf(n+1);
@@ -1668,7 +1668,7 @@ function quizTop(){
     const lt = lastTen(P.stage), segs = []; for (let i=0;i<GOAL_N;i++) segs.push(`<span class="seg ${lt[i]===true?"g":lt[i]===false?"r":""}"></span>`);
     const s = stageOf(P.stage); let top = "";
     if (goalMet(P.stage) && sectionLevel(P.stage) === "practiced"){ const nx = stageOf(P.stage+1);
-      top += `<div class="banner"><div>✓ <strong>Practiced.</strong> You reached ${lt.filter(x=>x).length} of 10. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
+      top += `<div class="banner"><div>✓ <strong>Practiced.</strong> You got ${lt.filter(x=>x).length} of your last ${GOAL_N}. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
     top += `<div class="lvline">${levelPill(P.stage) || `<span class="lvpill lv-none">Not started</span>`}<span>${esc(nextStepText(P.stage))}</span>${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Take mastery check</button>`:""}</div>`;
     return top + `<div class="goal"><span>Goal: <strong>${GOAL_K} of your last ${GOAL_N}</strong> correct</span><span class="segs">${segs.join("")}</span>${streakHTML()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
