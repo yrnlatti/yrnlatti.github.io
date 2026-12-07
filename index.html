@@ -844,6 +844,32 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .tpmain span{font-size:.8em;color:var(--muted)} .tpmain em{font-style:normal;font-weight:700}
 .tprow.st-weak em{color:var(--red)} .tprow.st-ok em{color:var(--green)}
 .tp-allok{padding:10px 14px;border-radius:12px;background:var(--green-soft);color:var(--green);font-weight:700;margin-bottom:12px;font-size:.9em}
+
+/* compact roadmap: the whole block on one line */
+.rtrack.dense{grid-template-columns:1fr 100px;gap:6px}
+.rtrack.dense .rn{padding:0 2px}
+.rtrack.dense .rn .dot{width:36px;height:36px;font-size:.86em;border-width:2px}
+.rtrack.dense .rnodes::before,.rtrack.dense .rn.link::after{top:17px}
+.rtrack.dense .rn .nm{margin-top:8px;font-size:.84em}
+.rtrack.dense .rn .ss{font-size:.7em}
+.rtrack.dense .rn .here{font-size:.66em}
+.rtrack.dense .rn .ratechip{font-size:.68em;padding:1px 7px;margin-top:5px}
+.rtrack.dense .rflag .flag{width:36px;height:36px;border-radius:11px}
+.rtrack.dense .rflag .nm{font-size:.84em}
+.rtrack.dense .rflag .ss{font-size:.7em}
+@media (max-width:719px){
+  .rtrack.paged .rn .dot{width:32px;height:32px;font-size:.8em}
+  .rtrack.paged .rnodes::before,.rtrack.paged .rn.link::after{top:15px}
+  .rtrack.paged .rn .nm{font-size:.74em;margin-top:6px}
+  .rtrack.paged .rn .ss,.rtrack.paged .rn .here{font-size:.62em}
+  .rtrack.paged .rn .ratechip{font-size:.62em;padding:1px 6px;margin-top:4px}
+  .rtrack.paged{grid-template-columns:24px minmax(0,1fr) 24px 52px;gap:3px}
+  .rtrack.paged .rarrow{width:24px;height:24px;font-size:.95em;margin-top:4px}
+  .rtrack.paged .rn{padding:0 1px;min-width:0}
+  .rtrack.paged .rn .nm{overflow-wrap:normal}
+  .rtrack.paged .rflag .flag{width:32px;height:32px;border-radius:10px}
+  .rtrack.paged .rflag .nm{font-size:.7em}
+}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1238,8 +1264,12 @@ function floatXP(text, bad){
   document.body.appendChild(el); setTimeout(() => el.remove(), 1200);
   tr.classList.remove("gain"); void tr.offsetWidth; tr.classList.add("gain");
 }
-function confetti(n){
+/* one moment = one burst: when several celebrations fire together (Practiced + achievement + level-up),
+   only the first throws confetti. gap = how long after the last burst a new one is allowed. */
+let lastBurst = 0;
+function confetti(n, gap){
   if (RM) return; n = n || 70;
+  const now = Date.now(); if (now - lastBurst < (gap || 2500)) return; lastBurst = now;
   const cols = ["#8b5cf6","#c4b5fd","#8b5cf6","#f472b6","#fb923c","#fbbf24","#34d399"];
   for (let i=0;i<n;i++){
     const c = document.createElement("div"); c.className = "confetti";
@@ -1326,14 +1356,14 @@ function showLevelUp(level){
     <h2 class="gt">${esc(t[0])}</h2><p>${esc(t[3])}${nx ? `<br>Next title: <b style="color:var(--text)">${esc(nx[0])}</b> at ${nx[1].toLocaleString("en")} XP` : ""}</p>
     <button class="btn big" type="button">Keep going →</button></div>`;
   root.appendChild(el); sparkBurst(el, 34); setTimeout(() => confetti(150), 350);
-  let closed = false; const close = () => { if (closed) return; closed = true; el.classList.add("out"); setTimeout(() => { el.remove(); nextFX(); }, 350); };
+  let closed = false; const close = () => { if (closed) return; closed = true; lastBurst = Date.now(); el.classList.add("out"); setTimeout(() => { el.remove(); nextFX(); }, 350); };
   el.addEventListener("click", close); el._close = close;
   setTimeout(() => { const b = el.querySelector(".btn"); if (b) b.focus(); }, 300);
 }
 function showAch(a){
   const root = $("#fxRoot"), el = document.createElement("div"); el.className = "achpop"; el.setAttribute("role","status");
   el.innerHTML = `<div class="md">${a.e}</div><div><div class="caps">Achievement unlocked · +25 XP</div><b>${esc(a.n)}</b><span>${esc(a.d)}</span></div>`;
-  root.appendChild(el); confetti(50);
+  root.appendChild(el); confetti(50, 6000);   // an achievement right after another celebration: no second burst
   let closed = false; const close = () => { if (closed) return; closed = true; el.classList.add("out"); setTimeout(() => { el.remove(); nextFX(); }, 420); };
   el.addEventListener("click", () => { close(); go({name:"ach"}); }); el._close = close;
   setTimeout(close, 3400);
@@ -1535,7 +1565,7 @@ function homeHTML(){
       ${menuItem("pairs", icon.pairs, "Confusing pairs", `Only look-alike concepts and traps · ${pairs} questions`)}
     </div></div>
   </div>`;
-  const per = innerWidth < 720 ? 2 : 4;
+  const per = innerWidth < 720 ? 3 : 99;   // desktop: the whole block on one line
   S.page = S.page || {}; S.fold = S.fold || {};
   const road = `<section class="card road">${rateBarHTML()}` + BLOCKS.map(b => {
     const dn = b.stages.filter(n => S.completed.includes(n)).length, rdy = b.stages.filter(isReadyPlus).length, sel = S.sel[b.key] || b.stages[0], st = stageOf(sel), cp = S.cp[b.key] || {};
@@ -1549,10 +1579,10 @@ function homeHTML(){
     return `<div class="rblock ${fold?"folded":""}">
       <div class="rhead" data-act="fold" data-block="${b.key}" role="button" tabindex="0"><h2>${b.name}</h2><span class="sub">${b.sub}</span><span class="rdone" title="${dn} practiced · ${rdy} ready or better">${rdy}/${b.stages.length} ready</span><span class="chev2">⌄</span></div>
       <div class="rbody">
-      <div class="rtrack">
-        <button class="rarrow" data-act="page" data-block="${b.key}" data-dir="-1" ${pg===0?"disabled":""} aria-label="Previous sections">‹</button>
-        <div class="rnodes" style="grid-template-columns:repeat(${per},1fr);--first:${50/per}%">${vis.map(node).join("")}</div>
-        <button class="rarrow" data-act="page" data-block="${b.key}" data-dir="1" ${pg>=pages-1?"disabled":""} aria-label="More sections">›</button>
+      <div class="rtrack ${pages > 1 ? "paged" : "dense"}">
+        ${pages > 1 ? `<button class="rarrow" data-act="page" data-block="${b.key}" data-dir="-1" ${pg===0?"disabled":""} aria-label="Previous sections">‹</button>` : ""}
+        <div class="rnodes" style="grid-template-columns:repeat(${vis.length},minmax(0,1fr));--first:${50/vis.length}%">${vis.map(node).join("")}</div>
+        ${pages > 1 ? `<button class="rarrow" data-act="page" data-block="${b.key}" data-dir="1" ${pg>=pages-1?"disabled":""} aria-label="More sections">›</button>` : ""}
         <div class="rn rflag ${cp.passed?"passed":""}" data-act="cp" data-block="${b.key}" role="button" tabindex="0"><div class="flag">${icon.flag}</div><div class="nm">${b.name}</div><div class="ss">Review · ${b.n} questions${cp.best!=null?" · best "+cp.best:""}</div></div>
       </div>
       <div class="stagecard"><div><div class="caps">Section ${sel} of ${STAGES.length} · ${sessLabel(st.sessions)}</div><h3>${esc(st.title)}</h3><div class="muted" style="font-size:.88em">${levelPill(sel)} ${rateChip(sel, true)} ${stageSeen(sel)}/${st.questions.length} questions seen</div></div>
@@ -2026,7 +2056,7 @@ function act(el){
   if (a === "wshift"){ V.woff = Math.min(0, (V.woff||0) + (+el.dataset.dir)); V.wsel = null; render(true); return; }
   if (a === "sel"){ S.sel[el.dataset.block] = n; save(); render(true); }
   else if (a === "fold"){ S.fold = S.fold || {}; S.fold[el.dataset.block] = !S.fold[el.dataset.block]; save(); el.closest(".rblock").classList.toggle("folded"); return; }
-  else if (a === "page"){ const b = BLOCKS.find(x=>x.key===el.dataset.block), per = innerWidth < 720 ? 2 : 4; S.page = S.page || {};
+  else if (a === "page"){ const b = BLOCKS.find(x=>x.key===el.dataset.block), per = innerWidth < 720 ? 3 : 99; S.page = S.page || {};
     const cur = S.page[b.key] != null ? S.page[b.key] : Math.floor(b.stages.indexOf(S.sel[b.key]||b.stages[0]) / per);
     S.page[b.key] = Math.max(0, Math.min(Math.ceil(b.stages.length/per)-1, cur + (+el.dataset.dir))); save(); render(true); }
   else if (a === "lesson"){ S.lastStage = n; go({name:"lesson", stage:n}); }
