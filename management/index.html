@@ -1261,7 +1261,7 @@ function record(q, correct){
   if (correct){ r.c++; r.st++; S.streak++; S.best = Math.max(S.best, S.streak);
     if (q.id in S.mist){ const m = S.mist[q.id]; delete S.mist[q.id]; S.rev[q.id] = {t:Date.now(), w:(m && m.w) || 1, c:0, k:0, due:Date.now() + REV_STEPS[0]*DAY_MS}; S.revTotal = (S.revTotal||0) + 1; moved = "up"; }
     else if (q.id in S.rev){ const rv = S.rev[q.id]; rv.c++; rv.seen = Date.now();
-      if (revDue(q.id)){ rv.k++; if (rv.k >= REV_STEPS.length){ rv.learned = 1; delete rv.due; moved = "learned"; } else { rv.due = Date.now() + REV_STEPS[rv.k]*DAY_MS; moved = "step"; } } }
+      if (!rv.learned){ rv.learned = 1; rv.k = REV_STEPS.length; delete rv.due; moved = "learned"; } }
   } else {
     r.w++; r.st = 0; S.streak = 0;
     const back = q.id in S.rev, prevW = back ? S.rev[q.id].w : (S.mist[q.id] ? S.mist[q.id].w : 0);
@@ -2042,14 +2042,14 @@ function mistakesHTML(){
   const shown = secs.filter(s => !sel || s.stage === sel);
   const nShown = sel ? bySec[sel].length : ids.length;
   const item = id => { const q = QBY[id], m = src[id] || {};
-    const meta = tab === "rev" ? `<span>✓ Fixed <b>${ago(m.t)}</b></span><span>Missed <b>${m.w||1}×</b> before</span>${m.learned?"<span>🎓 <b>Learned</b></span>":`<span>Step <b>${(m.k||0)+1}/${REV_STEPS.length}</b></span>`}` : `<span>✗ Missed <b>${m.w||1}×</b></span><span>Last miss <b>${ago(m.t)}</b></span>`;
+    const meta = tab === "rev" ? `<span>✓ Fixed <b>${ago(m.t)}</b></span><span>Missed <b>${m.w||1}×</b> before</span>${m.learned?"<span>🎓 <b>Learned</b></span>":`<span>Right once more → <b>Learned</b></span>`}` : `<span>✗ Missed <b>${m.w||1}×</b></span><span>Last miss <b>${ago(m.t)}</b></span>`;
     return `<div class="mitem">${esc(q.question)}${m.g && tab !== "rev" ? `<span class="tag">guessed</span>` : ""}<div class="a">→ ${esc(q.options[q.answer])}</div><div class="mm">${meta}${q.type==="exam"?"<span>Past midterm</span>":""}${q.session?`<span>Session ${q.session}</span>`:""}</div></div>`; };
   const groups = shown.map(s => `<div class="mgroup"><div class="gh"><span class="sw" style="background:${stageColor(s.stage)}"></span><h3>${esc(s.short)} <span class="faint">· ${esc(s.title)} (${bySec[s.stage].length})</span></h3><button class="btn ghost sm" data-act="review" data-tab="${tab}" data-stage="${s.stage}">${tab==="rev"?"Review":"Retry"} section →</button></div>${tab === "rev" ? revGroups(bySec[s.stage], item) : bySec[s.stage].sort((x,y)=>((src[y]||{}).t||0)-((src[x]||{}).t||0)).map(item).join("")}</div>`).join("");
   const empty = tab === "rev"
     ? `<div class="empty"><span class="e">🩹</span>No revised mistakes yet.<br>Get a mistake right once and it lands here, so you can keep it sharp.</div>`
     : `<div class="empty"><span class="e">${S.revTotal ? "🎉" : "🌱"}</span>${S.revTotal ? "No open mistakes. Every one is fixed!" : "Nothing here yet. Questions you get wrong will show up here, sorted by section."}</div>`;
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Mistakes → mastery</div></div>
-    <div><h1 class="lt" style="margin-bottom:4px">Turn every mistake <span class="gt">into a win</span></h1><div class="muted">A wrong answer lands in <b style="color:var(--red)">Mistakes</b>. Get it right once and it moves to <b style="color:var(--green)">Revised</b>, which brings it back after 1, 3 and 7 days. Three right answers on schedule and it's <b>Learned</b>. Miss it at any point and it goes back to Mistakes.</div></div>
+    <div><h1 class="lt" style="margin-bottom:4px">Turn every mistake <span class="gt">into a win</span></h1><div class="muted">A wrong answer lands in <b style="color:var(--red)">Mistakes</b>. Get it right once and it moves to <b style="color:var(--green)">Revised</b>, and comes back the next day. Get it right again and it's <b>Learned</b>; miss it and it goes back to Mistakes.</div></div>
     <div class="mfun"><div class="st open" data-act="mtab" data-tab="open" role="button" tabindex="0"><b>${mistakeCount()}</b><span>Open mistakes</span></div><span class="arr">→</span>
       <div class="st rev" data-act="mtab" data-tab="rev" role="button" tabindex="0"><b>${revisedCount()}</b><span>Revised · ${dueCount()} due</span></div><span class="arr">→</span>
       <div class="st tot" data-act="mtab" data-tab="rev" role="button" tabindex="0"><b>${learnedCount()}</b><span>Learned</span></div></div>
