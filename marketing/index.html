@@ -1031,7 +1031,7 @@ function migrate(d){
   Object.values(s.rev).forEach(r => { if (r.k == null) r.k = 0; if (r.due == null && !r.learned) r.due = Date.now(); });
   s.plan = Object.assign({lastMixed:null, since:null}, s.plan); if (!s.plan.since) s.plan.since = Date.now();
   if (!d || !d.secLog){ Object.keys(s.hist || {}).forEach(n => { s.secLog[n] = (s.hist[n] || []).slice(-30); }); }
-  Object.keys(s.secLog || {}).forEach(k => { const n = +k, L = (s.secLog[k] || []).slice(-GOAL_N); if (STAGES.some(x => x.stage === n) && !s.completed.includes(n) && L.filter(x => x).length >= GOAL_K) s.completed.push(n); });
+  STAGES.forEach(st => { const n = st.stage, L = ((s.hist || {})[n] || []).slice(-GOAL_N); if (!s.completed.includes(n) && L.filter(x => x).length >= GOAL_K) s.completed.push(n); });
   s.page = {}; s.v = 5; return s;
 }
 let S = migrate(load());
@@ -1071,7 +1071,11 @@ const learnedCount = () => Object.keys(S.rev).filter(id => S.rev[id].learned).le
 const revDue = id => { const r = S.rev[id]; return !!r && !r.learned && (r.due || 0) <= Date.now(); };
 const dueCount = () => Object.keys(S.rev).filter(id => QBY[id] && revDue(id)).length;
 const stageSeen = n => stageOf(n).questions.filter(q => S.q[q.id]).length;
-const lastTen = n => (S.secLog[n] || []).slice(-GOAL_N);   // same log as the "Last 20" check on the section card
+/* Last 20 = your last 20 answers in this section's own Practice (S.hist), oldest → newest. The goal bar inside,
+   the "Last 20" check on the card, Practiced and the list all read this one function. "I guessed" flips its own entry. */
+const last20 = n => { const H = (S.hist[n] || []), I = (S.histIds || {})[n] || [], off = H.length - I.length;
+  return H.map((ok, k) => Object.assign({ok}, k - off >= 0 ? I[k - off] : {})).slice(-GOAL_N); };
+const lastTen = n => last20(n).map(x => x.ok);
 const goalMet = n => lastTen(n).filter(x=>x).length >= GOAL_K;
 
 /* ---------- section levels: Practiced → Ready → Mastered (→ Needs review) ---------- */
@@ -1088,7 +1092,7 @@ function sectionChecks(n){
   qs.forEach(q => { const r = S.q[q.id], t = topics[q.topic] = topics[q.topic] || {tries:0, c:0, w:0};
     if (r){ seen++; t.tries += r.s; t.c += r.c; t.w += r.w; } });
   const tNames = Object.keys(topics), thin = tNames.filter(k => topics[k].tries < LV.topicTries);
-  const log = (S.secLog[n] || []).slice(-LV.accN), right = log.filter(x => x).length;
+  const log = lastTen(n), right = log.filter(x => x).length;
   const weak = tNames.filter(k => { const t = topics[k], a = t.c + t.w; return a >= LV.topicMin && t.c / a < LV.topicAcc; });
   const mist = Object.keys(S.mist).filter(id => QBY[id] && QBY[id].stage === n).length;
   const revising = Object.keys(S.rev).filter(id => QBY[id] && QBY[id].stage === n && !S.rev[id].learned).length;
@@ -1151,14 +1155,13 @@ function topicStats(n){
 }
 const MODE_NAME = {stage:"Section practice", review:"Mistakes / Revised review", today:"Today's session", fast:"Fast review", mixed:"Mixed test", mock:"Past exam", cp:"Block review", seccheck:"Mastery check", topic:"Topic practice", pairs:"Confusing pairs"};
 function openLast20(n){
-  const st = stageOf(n), L = (S.secLog[n] || []), I = (S.secIds || {})[n] || [], off = L.length - I.length;
-  const rows = L.map((ok, k) => ({ok, e: k - off >= 0 ? I[k - off] : null})).slice(-GOAL_N).reverse();
+  const st = stageOf(n), rows = last20(n).reverse().map(x => ({ok:x.ok, e:x}));
   const right = rows.filter(r => r.ok).length;
   $("#modalRoot").innerHTML = `<div class="modal" data-act="closeModal"><div class="card topics" onclick="event.stopPropagation()" role="dialog" aria-label="Last 20 answers">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:1.2em">Last ${GOAL_N} in ${esc(st.short)}</h2><button class="round" data-act="closeModal" aria-label="Close">✕</button></div>
-    <p class="muted" style="margin:8px 0 14px;font-size:.9em"><b>${right}/${rows.length}</b> right${rows.length < GOAL_N ? ` · ${GOAL_N - rows.length} more to answer` : ""}. Every answer to a question of this section counts, newest first, wherever you answered it. "I guessed" counts as wrong.</p>
+    <p class="muted" style="margin:8px 0 14px;font-size:.9em"><b>${right}/${rows.length}</b> right${rows.length < GOAL_N ? ` · ${GOAL_N - rows.length} more to answer` : ""}. Your last 20 answers in this section's Practice, newest first. "I guessed" counts as wrong.</p>
     <div class="tplist">${rows.length ? rows.map(r => { const q = r.e && QBY[r.e.id];
-      return `<div class="tprow st-${r.ok ? "ok" : "weak"}"><span class="tpdot"></span><div class="tpmain"><b>${r.ok ? "✓" : "✗"} ${q ? esc(q.question.length > 110 ? q.question.slice(0, 107) + "…" : q.question) : "Earlier answer"}</b><span>${r.e ? `${MODE_NAME[r.e.m] || "Practice"} · ${ago(r.e.t)}` : "answered before this list was kept"}</span></div></div>`; }).join("") : `<div class="muted">No answers yet.</div>`}</div>
+      return `<div class="tprow st-${r.ok ? "ok" : "weak"}"><span class="tpdot"></span><div class="tpmain"><b>${r.ok ? "✓" : "✗"} ${q ? esc(q.question.length > 110 ? q.question.slice(0, 107) + "…" : q.question) : "Earlier answer (from before this list was kept)"}</b><span>${r.e.t ? `Section practice · ${ago(r.e.t)}` : "Section practice · earlier"}</span></div></div>`; }).join("") : `<div class="muted">No answers yet.</div>`}</div>
   </div></div>`;
   bindModal();
 }
@@ -1193,7 +1196,7 @@ function nextStepText(n){
   if (lv === "ready"){ const at = checkUnlockAt(n);
     return Date.now() >= at ? "Ready. Take the 15-question mastery check (12/15 to pass)." : `Ready. The mastery check unlocks ${new Date(at).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})}.`; }
   const first = sectionChecks(n).checks.find(c => !c.ok);
-  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Get ${GOAL_K} of your last ${GOAL_N} right in this section to reach Practiced.`;
+  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Get ${GOAL_K} of your last ${GOAL_N} right in this section's Practice to reach Practiced.`;
 }
 function readyCelebrate(n){
   addXP(75, "Section ready"); FX.confetti = 110;
@@ -1893,7 +1896,7 @@ function liveRate(){
 /* reset one section: its answers, success rate, mistakes/revised, level and mastery check (XP, study time and achievements stay) */
 function resetSection(n){
   secQs(n).forEach(q => { delete S.q[q.id]; delete S.mist[q.id]; delete S.rev[q.id]; });
-  [S.hist, S.secLog, S.secIds, S.secLast, S.readyAt, S.mastered].forEach(o => { if (o) delete o[n]; });
+  [S.hist, S.histIds, S.secLog, S.secIds, S.secLast, S.readyAt, S.mastered].forEach(o => { if (o) delete o[n]; });
   delete S.cp["sec"+n]; S.completed = S.completed.filter(x => x !== n);
   save();
   if (P && P.mode === "stage" && P.stage === n){ P.sn = 0; P.sr = 0; P.cur = present(pickQuestion(P.pool)); }
@@ -1954,11 +1957,13 @@ function answer(oi){
   const lvl0 = rankInfo(S.xp).level;
   c.moved = record(q, ok); if (ok) addXP(S.streak >= 5 ? 15 : 10);
   if (c.moved === "up") setTimeout(() => toast("🩹 Mistake fixed · moved to Revised"), 250);
-  if (q.stage && goalMet(q.stage) && !S.completed.includes(q.stage)){ S.completed.push(q.stage); addXP(50, "Lesson complete"); FX.confetti = 90; }
   if (updateReady(q.stage)) readyCelebrate(q.stage);
   P.sn = (P.sn||0) + 1; if (ok) P.sr = (P.sr||0) + 1;
   if (P.mode === "stage"){
     (S.hist[P.stage] = S.hist[P.stage] || []).push(ok); if (S.hist[P.stage].length > 50) S.hist[P.stage] = S.hist[P.stage].slice(-50);
+    S.histIds = S.histIds || {}; const HI = S.histIds[P.stage] = S.histIds[P.stage] || []; HI.push({id:q.id, t:Date.now()}); if (HI.length > S.hist[P.stage].length) HI.splice(0, HI.length - S.hist[P.stage].length);
+    if (goalMet(P.stage) && !S.completed.includes(P.stage)){ S.completed.push(P.stage); addXP(50, "Lesson complete"); FX.confetti = 90; }
+    if (updateReady(P.stage)) readyCelebrate(P.stage);   // the Last 20 check reads this record, so re-check now it has the new answer
   } else if (P.mode === "pairs"){ P.n++; if (ok) P.right++; }
   else { P.answers[P.i] = ok; }
   if (P.mode === "stage") S.lastStage = P.stage;
@@ -1974,6 +1979,9 @@ function guessed(){
   const L = S.secLog[q.stage]; if (L && L.length){ const I = (S.secIds || {})[q.stage] || [], off = L.length - I.length;
     let j = -1; for (let k = I.length - 1; k >= 0; k--) if (I[k].id === q.id){ j = k + off; break; }
     L[j >= 0 ? j : L.length - 1] = false; }
+  const H = S.hist[q.stage]; if (P.mode === "stage" && H && H.length){ const I = (S.histIds || {})[q.stage] || [], off = H.length - I.length;
+    let j = -1; for (let k = I.length - 1; k >= 0; k--) if (I[k].id === q.id){ j = k + off; break; }
+    H[j >= 0 ? j : H.length - 1] = false; }
   const mr = S.mastered[q.stage] && S.mastered[q.stage].rv; if (mr && mr.length) mr[mr.length - 1] = false;
   const dd = S.days[dkey()]; if (dd && dd.r > 0){ dd.r--; dd.w++; if (dd.by && dd.by[q.stage||0]){ dd.by[q.stage||0][0] = Math.max(0, dd.by[q.stage||0][0]-1); dd.by[q.stage||0][1]++; } }
   S.streak = 0; updateReady(q.stage);
