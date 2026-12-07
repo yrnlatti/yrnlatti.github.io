@@ -1262,7 +1262,10 @@ setInterval(() => {
   if (++unsaved >= 3){ unsaved = 0; save(); checkAch(); if (V.name === "stats" || V.name === "home") refreshTimeBits(); }
 }, 5000);
 function dayTotal(k){ const d = S.time[k]; if (!d) return 0; let t = 0; Object.values(d).forEach(h => Object.values(h).forEach(v => t += v)); return t; }
-function refreshTimeBits(){ const el = document.querySelector("[data-live]"); if (el && !document.querySelector(".opt.pick")) render(true); }
+/* background redraws (live timers, cloud sync, another tab) must not replay entrance animations:
+   the new elements jump straight to their final state. */
+function quietRender(){ render(true); try { $("#app").getAnimations({subtree:true}).forEach(a => { const t = a.effect && a.effect.getComputedTiming(); if (t && t.iterations !== Infinity) a.finish(); }); } catch(e){} }
+function refreshTimeBits(){ const el = document.querySelector("[data-live]"); if (el && !document.querySelector(".opt.pick")) quietRender(); }
 
 
 /* ---------- effects ---------- */
@@ -2358,7 +2361,7 @@ function adopt(state){
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
   CLOUD.pulling = false; header();
   if (V.name === "quiz" || V.name === "practice") return;   // never pull someone out of a question they're answering
-  P = null; render(true);
+  P = null; quietRender();
 }
 async function cloudPull(first){
   let snap; try { snap = await progRef().get(); } catch(e){ console.warn("cloud load failed", e && e.code); if (first) toast("Couldn't load your cloud progress; using this device's copy"); return; }
@@ -2383,7 +2386,7 @@ addEventListener("storage", e => {
   if (e.key !== KEY || !e.newValue) return;
   try { const d = JSON.parse(e.newValue); if ((d.savedAt || 0) <= (S.savedAt || 0)) return;
     const mine = S.ach || {}; S = migrate(d); S.ach = mergeAch(S.ach || {}, mine); syncReady(); memStore = e.newValue; header();
-    if (V.name !== "quiz" && V.name !== "practice") render(true);
+    if (V.name !== "quiz" && V.name !== "practice") quietRender();
   } catch(err){}
 });
 function initCloud(){
