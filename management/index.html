@@ -1126,8 +1126,8 @@ function updateReady(n){
 function levelPill(n){ const lv = sectionLevel(n); return lv === "none" ? "" : `<span class="lvpill lv-${lv}">${LV_ICON[lv]} ${LV_NAME[lv]}</span>`; }
 function checksHTML(n){
   const sc = sectionChecks(n);
-  const act = {topics:`data-act="topics" data-stage="${n}" role="button" tabindex="0"`, mist:`data-act="secmist" data-stage="${n}" role="button" tabindex="0"`};
-  const more = {topics:"See topics →", mist:"Open →"};
+  const act = {acc:`data-act="last20" data-stage="${n}" role="button" tabindex="0"`, topics:`data-act="topics" data-stage="${n}" role="button" tabindex="0"`, mist:`data-act="secmist" data-stage="${n}" role="button" tabindex="0"`};
+  const more = {acc:"See them →", topics:"See topics →", mist:"Open →"};
   return `<div class="lvchecks">${sc.checks.filter(c => c.k !== "guess").map(c => `<span class="lvc ${c.ok?"ok":""} ${act[c.k]?"click":""}" title="${esc(c.detail)}" ${act[c.k]||""}><i>${c.ok?"✓":"·"}</i><b>${c.label}</b><em>${esc(c.detail)}</em>${act[c.k]?`<u>${more[c.k]}</u>`:""}</span>`).join("")}</div>`;
 }
 function topicStats(n){
@@ -1137,6 +1137,19 @@ function topicStats(n){
   return Object.values(T).map(t => { const a = t.c + t.w; t.answers = a; t.pct = a ? Math.round(100 * t.c / a) : null;
     t.status = a < LV.topicMin ? "new" : t.c / a < LV.topicAcc ? "weak" : "ok"; return t; })
     .sort((x, y) => ({weak:0, new:1, ok:2}[x.status] - {weak:0, new:1, ok:2}[y.status]) || (x.pct ?? 101) - (y.pct ?? 101));
+}
+const MODE_NAME = {stage:"Section practice", review:"Mistakes / Revised review", today:"Today's session", fast:"Fast review", mixed:"Mixed test", mock:"Past exam", cp:"Block review", seccheck:"Mastery check", topic:"Topic practice", pairs:"Confusing pairs"};
+function openLast20(n){
+  const st = stageOf(n), L = (S.secLog[n] || []), I = (S.secIds || {})[n] || [], off = L.length - I.length;
+  const rows = L.map((ok, k) => ({ok, e: k - off >= 0 ? I[k - off] : null})).slice(-GOAL_N).reverse();
+  const right = rows.filter(r => r.ok).length;
+  $("#modalRoot").innerHTML = `<div class="modal" data-act="closeModal"><div class="card topics" onclick="event.stopPropagation()" role="dialog" aria-label="Last 20 answers">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:1.2em">Last ${GOAL_N} in ${esc(st.short)}</h2><button class="round" data-act="closeModal" aria-label="Close">✕</button></div>
+    <p class="muted" style="margin:8px 0 14px;font-size:.9em"><b>${right}/${rows.length}</b> right${rows.length < GOAL_N ? ` · ${GOAL_N - rows.length} more to answer` : ""}. Every answer to a question of this section counts, newest first, wherever you answered it. "I guessed" counts as wrong.</p>
+    <div class="tplist">${rows.length ? rows.map(r => { const q = r.e && QBY[r.e.id];
+      return `<div class="tprow st-${r.ok ? "ok" : "weak"}"><span class="tpdot"></span><div class="tpmain"><b>${r.ok ? "✓" : "✗"} ${q ? esc(q.question.length > 110 ? q.question.slice(0, 107) + "…" : q.question) : "Earlier answer"}</b><span>${r.e ? `${MODE_NAME[r.e.m] || "Practice"} · ${ago(r.e.t)}` : "answered before this list was kept"}</span></div></div>`; }).join("") : `<div class="muted">No answers yet.</div>`}</div>
+  </div></div>`;
+  bindModal();
 }
 function openTopics(n){
   const st = stageOf(n), ts = topicStats(n), weak = ts.filter(t => t.status === "weak"), weakQ = weak.reduce((a, t) => a + t.qs.length, 0);
@@ -1271,7 +1284,8 @@ function record(q, correct){
   }
   S.q[q.id] = r; S.last = Date.now();
   const hr = new Date().getHours(); if (hr >= 23) S.owl = 1; if (hr >= 4 && hr < 8) S.bird = 1;
-  if (q.stage){ reviewTrack(q.stage, correct); const L = S.secLog[q.stage] = S.secLog[q.stage] || []; L.push(!!correct); if (L.length > 30) L.splice(0, L.length - 30); S.secLast[q.stage] = Date.now(); }
+  if (q.stage){ reviewTrack(q.stage, correct); const L = S.secLog[q.stage] = S.secLog[q.stage] || []; L.push(!!correct); if (L.length > 30) L.splice(0, L.length - 30);
+    S.secIds = S.secIds || {}; const I = S.secIds[q.stage] = S.secIds[q.stage] || []; I.push({id:q.id, m:(P && P.mode) || "", t:Date.now()}); if (I.length > L.length) I.splice(0, I.length - L.length); S.secLast[q.stage] = Date.now(); }
   const d = S.days[dkey()] = S.days[dkey()] || {r:0,w:0}; correct ? d.r++ : d.w++;
   d.by = d.by || {}; const bs = d.by[q.stage||0] = d.by[q.stage||0] || [0,0]; bs[correct?0:1]++;
   return moved;
@@ -1862,7 +1876,7 @@ function liveRate(){
 /* reset one section: its answers, success rate, mistakes/revised, level and mastery check (XP, study time and achievements stay) */
 function resetSection(n){
   secQs(n).forEach(q => { delete S.q[q.id]; delete S.mist[q.id]; delete S.rev[q.id]; });
-  [S.hist, S.secLog, S.secLast, S.readyAt, S.mastered].forEach(o => { if (o) delete o[n]; });
+  [S.hist, S.secLog, S.secIds, S.secLast, S.readyAt, S.mastered].forEach(o => { if (o) delete o[n]; });
   delete S.cp["sec"+n]; S.completed = S.completed.filter(x => x !== n);
   save();
   if (P && P.mode === "stage" && P.stage === n){ P.sn = 0; P.sr = 0; P.cur = present(pickQuestion(P.pool)); }
@@ -1877,7 +1891,7 @@ function quizTop(){
     if (goalMet(P.stage) && sectionLevel(P.stage) === "practiced"){ const nx = stageOf(P.stage+1);
       top += `<div class="banner"><div>✓ <strong>Practiced.</strong> You got ${lt.filter(x=>x).length} of your last ${GOAL_N}. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
     /* level line removed here to keep the question screen compact; its buttons sit in the header row (qtopActs) */
-    return top + `<div class="goal"><span>Goal: <strong>${GOAL_K} of your last ${GOAL_N}</strong> correct</span><span class="segs">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
+    return top + `<div class="goal"><span>Goal: <strong>${GOAL_K} of your last ${GOAL_N}</strong> correct</span><span class="segs" data-act="last20" data-stage="${P.stage}" role="button" tabindex="0" title="See your last ${GOAL_N} answers" style="cursor:pointer">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
   if (P.mode === "pairs") return `<div class="goal"><span><strong>Confusing pairs</strong> · ${P.right}/${P.n} right this session</span>${streakHTML()}${liveRate()}<span class="right">${P.pool.length} look-alike questions</span></div>`;
   const segs = P.list.map((_,i) => `<span class="seg ${P.feedback ? (P.answers[i]===true?"g":P.answers[i]===false?"r":"") : (P.picks[i]!=null?"p":"")}"></span>`).join("");
@@ -1940,7 +1954,9 @@ function guessed(){
   const c = P && P.cur; if (!c || c.picked === null || c.picked !== c.q.answer || c.guessed) return;
   if (V.name === "quiz" && !P.feedback) return;
   const q = c.q, r = S.q[q.id]; if (r){ r.st = 0; r.c = Math.max(0, r.c - 1); r.w++; }
-  const L = S.secLog[q.stage]; if (L && L.length) L[L.length - 1] = false;
+  const L = S.secLog[q.stage]; if (L && L.length){ const I = (S.secIds || {})[q.stage] || [], off = L.length - I.length;
+    let j = -1; for (let k = I.length - 1; k >= 0; k--) if (I[k].id === q.id){ j = k + off; break; }
+    L[j >= 0 ? j : L.length - 1] = false; }
   const mr = S.mastered[q.stage] && S.mastered[q.stage].rv; if (mr && mr.length) mr[mr.length - 1] = false;
   const dd = S.days[dkey()]; if (dd && dd.r > 0){ dd.r--; dd.w++; if (dd.by && dd.by[q.stage||0]){ dd.by[q.stage||0][0] = Math.max(0, dd.by[q.stage||0][0]-1); dd.by[q.stage||0][1]++; } }
   S.streak = 0; updateReady(q.stage);
@@ -2202,6 +2218,7 @@ function act(el){
   else if (a === "secreset"){ if (el.dataset.confirm === "1") resetSection(n); else { el.dataset.confirm = "1"; el.textContent = "Click again to reset"; el.classList.add("danger"); shakeEl(el); } }
   else if (a === "cp") startCheckpoint(el.dataset.block);
   else if (a === "topics") openTopics(n);
+  else if (a === "last20") openLast20(n);
   else if (a === "secmist") go({name:"mistakes", sec:n});
   else if (a === "topicPractice") startTopic(n, el.dataset.topic);
   else if (a === "seccheck"){ if (canTakeCheck(n)) startSecCheck(n); else { toast(nextStepText(n)); shakeEl(el); } }
