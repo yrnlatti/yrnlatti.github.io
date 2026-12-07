@@ -122,7 +122,7 @@ h2.sec{font-size:.78em;margin:6px 0 10px 4px;font-weight:700;letter-spacing:.16e
 .ring .in small{font-size:.68em;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;font-weight:700}
 .hc-top{display:flex;align-items:center;gap:18px}
 .hc-top h3{margin:2px 0 4px;font-size:1.45em;letter-spacing:-.02em}
-.hc-mini{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:18px}
+.hc-mini{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:18px}
 .mini{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:10px 6px;text-align:center;transition:transform .3s var(--ease),border-color .3s,background .3s;cursor:default}
 .mini:hover{transform:translateY(-4px);border-color:rgba(139,104,255,.45);background:rgba(139,104,255,.08)}
 .mini .e{font-size:1.15em;display:block}
@@ -290,6 +290,23 @@ h2.sec{font-size:.78em;margin:6px 0 10px 4px;font-weight:700;letter-spacing:.16e
 @media (max-width:720px){ .road{padding:18px} .rtrack{grid-template-columns:36px 1fr 36px 84px} .rarrow{width:36px;height:36px} .rhead .sub{display:none} .rn .dot{width:42px;height:42px} }
 
 /* ---------- lesson ---------- */
+.lbhead{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.lbtabs button{white-space:nowrap}
+.lbmsg{color:var(--muted);padding:26px 4px;text-align:center}
+.lbtable{display:flex;flex-direction:column;gap:6px}
+.lbrow{display:grid;grid-template-columns:44px minmax(0,1.5fr) minmax(0,1.3fr) 90px 120px;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.lbrow.lbh{background:none;border:none;padding:0 14px 2px;color:var(--faint);font-size:.75em;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.lbrow .pos{font-weight:800;font-size:1.05em;text-align:center}
+.lbrow .nm{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbrow .tt{color:var(--muted);font-size:.9em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lbrow .tt2{display:none}
+.lbrow .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lbrow .xp{font-weight:800}
+.lbrow.me{border-color:var(--accent);background:var(--accent-soft)}
+.youtag{font-size:.7em;font-weight:800;color:#fff;background:var(--grad);border-radius:99px;padding:1px 7px;margin-left:4px;vertical-align:2px}
+.lbname{display:flex;gap:6px;align-items:center}
+.lbname input{width:170px;background:rgba(0,0,0,.25);color:var(--text);border:1px solid var(--line-2);border-radius:10px;padding:7px 10px;font:inherit;font-size:.9em}
+@media (max-width:720px){.lbrow{grid-template-columns:34px minmax(0,1fr) 70px 64px;padding:10px;gap:8px}.lbrow .tt2{display:block;color:var(--muted);font-size:.78em;font-weight:500}.lbname input{width:130px}}
 .qacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ltop{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}
 h1.lt{font-size:2.3em;line-height:1.1;margin:6px 0 12px;letter-spacing:-.03em;text-wrap:balance}
@@ -610,7 +627,7 @@ main,header.top{transition:margin-right .28s var(--ease)}
   .qtext{font-size:1.14em}
   .chip{display:none}
   .wbars{height:110px;gap:6px}
-  .hc-mini{grid-template-columns:repeat(2,1fr)}
+  .hc-mini{grid-template-columns:repeat(3,1fr)}
   .mfun{grid-template-columns:1fr 1fr 1fr}.mfun .arr{display:none}
   .title-chip .tn{display:none}
 }
@@ -908,7 +925,7 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
       <div class="by">By: Davide Lattarulo<span class="insp">Inspired by Simon Duran Alvarado</span></div>
       <div class="hright">
         <a href="../" class="hlink hide-sm" title="All trainers">All courses</a>
-        <a href="#" class="hlink hide-sm" id="statsLink">Stats</a>
+        <a href="#" class="hlink hide-sm" id="lbLink">Leaderboard</a><a href="#" class="hlink hide-sm" id="statsLink">Stats</a>
         <a href="#" class="hlink mis" id="mistakesLink">0 mistakes</a>
         <button class="round" id="achBtn" aria-label="Achievements" title="Achievements & titles"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span class="cdot" id="achCount"></span></button>
         <button class="round" id="settingsBtn" aria-label="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
@@ -1478,10 +1495,58 @@ function header(){
   ["s","m","l"].forEach(f => document.body.classList.toggle("fs-" + f, S.settings.font === f));
 }
 function go(v){ V = v; enterNext = true; render(); window.scrollTo(0,0); }
+/* ---------- leaderboard: one public row per student per course (name, XP, longest streak) ---------- */
+const LB_COURSE = KEY;
+let LB = {sort:"xp", rows:null, err:null, at:0, loaded:null, loading:false};
+const lbCol = () => CLOUD.db.collection("leaderboards").doc(LB_COURSE).collection("players");
+function defaultLbName(email){
+  const parts = String(email || "").split("@")[0].replace(/[0-9_]+/g, " ").split(/[.\-\s]+/).filter(Boolean);
+  const cap = w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+  if (!parts.length) return "Student";
+  return parts.length > 1 ? cap(parts[0]) + " " + parts[1].charAt(0).toUpperCase() + "." : cap(parts[0]);
+}
+const lbName = () => ((S.settings.lbName || "").trim() || (CLOUD.user ? defaultLbName(CLOUD.user.email) : "Student")).slice(0, 40);
+function lbPush(){
+  if (typeof CLOUD === "undefined" || !CLOUD.user || !CLOUD.db) return;
+  const ref = lbCol().doc(CLOUD.user.uid);
+  if (S.settings.lbHide){ if (CLOUD.lbLast !== "hidden") ref.delete().then(() => { CLOUD.lbLast = "hidden"; }).catch(() => {}); return; }
+  if (!answeredTotal()) return;
+  const row = {name: lbName(), xp: Math.max(0, Math.round(S.xp || 0)), best: Math.max(0, Math.round(S.best || 0)), at: Date.now()};
+  const sig = row.name + "|" + row.xp + "|" + row.best;
+  if (sig === CLOUD.lbLast) return;
+  ref.set(row).then(() => { CLOUD.lbLast = sig; }).catch(e => console.warn("leaderboard save failed", e && e.code));
+}
+function lbLoad(){
+  if (typeof CLOUD === "undefined" || !CLOUD.db || !CLOUD.user){ LB.err = "signin"; return; }
+  LB.loading = true; LB.err = null; lbPush();
+  const sort = LB.sort;
+  lbCol().orderBy(sort === "best" ? "best" : "xp", "desc").limit(100).get()
+    .then(snap => { if (sort !== LB.sort) return; LB.rows = snap.docs.map(d => Object.assign({uid: d.id}, d.data())); LB.at = Date.now(); LB.loaded = sort; })
+    .catch(e => { LB.err = (e && e.code) || "error"; })
+    .finally(() => { LB.loading = false; if (V.name === "leaderboard") render(true); });
+}
+function openLeaderboard(){ LB.rows = null; go({name:"leaderboard"}); lbLoad(); }
+function leaderboardHTML(){
+  const me = typeof CLOUD !== "undefined" && CLOUD.user ? CLOUD.user.uid : null;
+  const tabs = `<div class="seg3 lbtabs"><button class="${LB.sort==="xp"?"on":""}" data-act="lbSort" data-s="xp">By XP</button><button class="${LB.sort==="best"?"on":""}" data-act="lbSort" data-s="best">By longest streak</button></div>`;
+  let body;
+  if (LB.err === "signin") body = `<div class="lbmsg">Sign in to see the leaderboard.</div>`;
+  else if (LB.err) body = `<div class="lbmsg">${String(LB.err).includes("permission") ? "The leaderboard isn't switched on yet. Check back soon." : "Couldn't load the leaderboard. Check your connection and try again."}</div>`;
+  else if (!LB.rows) body = `<div class="lbmsg">Loading…</div>`;
+  else if (!LB.rows.length) body = `<div class="lbmsg">No one on the board yet. Answer a question to be the first.</div>`;
+  else body = `<div class="lbtable"><div class="lbrow lbh"><span>#</span><span>Name</span><span class="hide-sm">Title</span><span class="num">XP</span><span class="num">Longest streak</span></div>${LB.rows.map((r, i) => {
+      const rk = rankInfo(r.xp || 0), pos = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1;
+      return `<div class="lbrow ${r.uid === me ? "me" : ""}"><span class="pos">${pos}</span><span class="nm">${esc(r.name || "Student")}${r.uid === me ? ` <span class="youtag">you</span>` : ""}<span class="tt2">${rk.emoji} ${esc(rk.name)}</span></span><span class="tt hide-sm">${rk.emoji} ${esc(rk.name)}</span><span class="num xp">${(r.xp || 0).toLocaleString("en")}</span><span class="num">🔥 ${r.best || 0}</span></div>`; }).join("")}</div>`;
+  const pos = LB.rows ? LB.rows.findIndex(r => r.uid === me) : -1;
+  const note = S.settings.lbHide ? "You're hidden from the board (Settings)." : pos >= 0 ? `You're #${pos + 1} ${LB.sort === "xp" ? "by XP" : "by longest streak"}.` : answeredTotal() ? "" : "Answer a question to appear here.";
+  return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Leaderboard</div></div>
+    <section class="card"><div class="lbhead"><div><h2 style="margin:0">🏆 Leaderboard</h2><div class="muted" style="font-size:.88em">Everyone signed in who has answered questions${note ? " · " + note : ""}</div></div>${tabs}</div>${body}
+    <div class="faint" style="font-size:.8em;margin-top:14px">You appear as <b>${esc(lbName())}</b>. Change your name or hide yourself in Settings.</div></section></div>`;
+}
 function render(keepScroll){
   header();
   const app = $("#app"), y = window.scrollY;
-  const views = {ach:achHTML, home:homeHTML, lessons:lessonsHTML, lesson:()=>lessonHTML(V.stage), glossary:glossaryHTML, practice:quizHTML, quiz:quizHTML, result:resultHTML, mistakes:mistakesHTML, stats:statsHTML};
+  const views = {ach:achHTML, home:homeHTML, lessons:lessonsHTML, lesson:()=>lessonHTML(V.stage), glossary:glossaryHTML, leaderboard:leaderboardHTML, practice:quizHTML, quiz:quizHTML, result:resultHTML, mistakes:mistakesHTML, stats:statsHTML};
   app.innerHTML = (views[V.name] || homeHTML)();
   app.classList.remove("enter"); if (enterNext && !keepScroll){ void app.offsetWidth; app.classList.add("enter"); } enterNext = false;
   bind(); applyFX(); renderNotebook();
@@ -1554,9 +1619,10 @@ function heroHTML(){
     <div class="hero-card"><div class="glowball"></div>
       <div class="hc-top"><div class="ring" style="--p:${p}"><div class="in"><b>${r.level}</b><small>Level</small></div></div>
         <div style="min-width:0"><div class="caps">Your title</div><h3>${r.emoji} ${esc(r.name)}</h3><div class="muted" style="font-size:.88em">${r.next ? `${r.toNext.toLocaleString("en")} XP to ${r.next[2]} ${esc(r.next[0])}` : "Top title reached"}</div>
-        <button class="btn ghost sm" style="margin-top:10px" data-act="ach">See all titles →</button></div></div>
+        <button class="btn ghost sm" style="margin-top:10px" data-act="ach">See all titles →</button> <button class="btn ghost sm" style="margin-top:10px" data-act="leaderboard">🏆 Leaderboard →</button></div></div>
       <div class="hc-mini">
         <div class="mini"><span class="e">🔥</span><b>${S.streak}</b><span>streak</span></div>
+        <div class="mini"><span class="e">🏅</span><b>${S.best || 0}</b><span>longest streak</span></div>
         <div class="mini"><span class="e">🎯</span><b>${tot ? pct(right, tot) + "%" : "—"}</b><span>success</span></div>
         <div class="mini"><span class="e">🏆</span><b>${Object.keys(S.ach||{}).length}</b><span>badges</span></div>
         <div class="mini"><span class="e">✅</span><b>${S.completed.length}/${STAGES.length}</b><span>sections</span></div>
@@ -2079,6 +2145,8 @@ function openSettings(){
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-act="copyExport">Copy</button><button class="btn ghost" data-act="importText">Import text</button></div>
       ${storageOK ? "" : `<div class="warn">Browser storage is blocked here, so progress only lasts for this visit. Export a backup before closing.</div>`}</div>
     ${CLOUD.user ? `<div class="row"><div>Account<div class="faint" style="font-size:.8em">Signed in as ${esc(CLOUD.user.email)} · progress syncs to every device</div></div><button class="btn ghost" data-act="signOut">Sign out</button></div>` : ""}
+    ${CLOUD.user ? `<div class="row"><div>Leaderboard name<div class="faint" style="font-size:.8em">Shown to everyone signed in to this trainer</div></div><div class="lbname"><input id="lbNameIn" maxlength="40" value="${esc(lbName())}" aria-label="Leaderboard name"><button class="btn ghost sm" data-act="lbSaveName">Save</button></div></div>
+    <div class="row"><div>Show me on the leaderboard<div class="faint" style="font-size:.8em">Turn off to hide your name, XP and streak from others</div></div><button class="switch ${S.settings.lbHide?"":"on"}" data-act="lbToggle" aria-label="Show me on the leaderboard"><i></i></button></div>` : ""}
     <div class="row"><div>Reset all progress<div class="faint" style="font-size:.8em">XP, study time, history, mistakes and completed stages</div></div><button class="btn danger" data-act="reset">Reset…</button></div>
   </div></div>`;
   bindModal();
@@ -2096,6 +2164,8 @@ function bindModal(){
     else if (a === "signOut") signOut();
     else if (a === "topicPractice"){ closeModal(); startTopic(+el.dataset.stage, el.dataset.topic); }
     else if (a === "toggleAutoNext"){ S.settings.autoNext = !S.settings.autoNext; save(); if (!S.settings.autoNext) cancelAuto(); openSettings(); toast(S.settings.autoNext ? "Auto-advance on" : "Auto-advance off"); }
+    else if (a === "lbToggle"){ S.settings.lbHide = !S.settings.lbHide; save(); lbPush(); openSettings(); toast(S.settings.lbHide ? "Hidden from the leaderboard" : "You're on the leaderboard"); }
+    else if (a === "lbSaveName"){ const v = ($("#lbNameIn").value || "").replace(/\s+/g, " ").trim().slice(0, 40); S.settings.lbName = v; save(); lbPush(); openSettings(); toast("Leaderboard name saved"); }
     else if (a === "toggleShuffle"){ S.settings.shuffle = !S.settings.shuffle; save(); openSettings(); }
     else if (a === "font"){ S.settings.font = el.dataset.f; save(); header(); openSettings(); }
     else if (a === "export"){ const txt = JSON.stringify(S); $("#ioText").value = txt;
@@ -2137,6 +2207,8 @@ function act(el){
   else if (a === "lessons") go({name:"lessons"});
   else if (a === "glossary") go({name:"glossary", q:""});
   else if (a === "stats") go({name:"stats"});
+  else if (a === "leaderboard") openLeaderboard();
+  else if (a === "lbSort"){ LB.sort = el.dataset.s; LB.rows = null; render(true); lbLoad(); }
   else if (a === "mistakes") go({name:"mistakes", tab:el.dataset.tab || "open", sec:0});
   else if (a === "revised") go({name:"mistakes", tab:"rev", sec:0});
   else if (a === "mtab"){ V.tab = el.dataset.tab; V.sec = 0; enterNext = true; render(); }
@@ -2166,6 +2238,7 @@ $("#brand").addEventListener("click", () => go({name:"home"}));
 $("#brand").addEventListener("keydown", e => { if (e.key === "Enter") go({name:"home"}); });
 $("#mistakesLink").addEventListener("click", e => { e.preventDefault(); go({name:"mistakes", tab:"open", sec:0}); });
 $("#statsLink").addEventListener("click", e => { e.preventDefault(); go({name:"stats"}); });
+$("#lbLink").addEventListener("click", e => { e.preventDefault(); openLeaderboard(); });
 $("#settingsBtn").addEventListener("click", openSettings);
 $("#achBtn").addEventListener("click", () => go({name:"ach"}));
 $("#lvl").addEventListener("click", e => { if (e.target.closest("#titleChip")) go({name:"ach"}); });
@@ -2404,7 +2477,7 @@ function cloudPush(now){
         try { adopt(JSON.parse(snap.data().state)); } catch(e){}
         return;
       }
-      return progRef().set({state: JSON.stringify(S), savedAt: S.savedAt || Date.now(), email: CLOUD.user.email, xp: S.xp});
+      return progRef().set({state: JSON.stringify(S), savedAt: S.savedAt || Date.now(), email: CLOUD.user.email, xp: S.xp}).then(() => lbPush());
     }).catch(e => console.warn("cloud save failed", e && e.code));
   now ? go_() : (CLOUD.timer = setTimeout(go_, 1500));
 }
@@ -2427,6 +2500,7 @@ async function cloudPull(first){
   if (!S.uid){ if ((cloud.xp || 0) >= (S.xp || 0)) adopt(cloud); else { S.uid = uid; save(); cloudPush(true); } if (first) toast("Progress synced"); return; }
   if ((cloud.savedAt || 0) > (S.savedAt || 0)){ adopt(cloud); if (!first) toast("Updated with progress from your other device"); }
   else if ((S.savedAt || 0) > (cloud.savedAt || 0)) cloudPush(true);
+  lbPush();
 }
 function signOut(){
   if (!CLOUD.auth) return;
