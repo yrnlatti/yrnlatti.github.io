@@ -1031,6 +1031,7 @@ function migrate(d){
   Object.values(s.rev).forEach(r => { if (r.k == null) r.k = 0; if (r.due == null && !r.learned) r.due = Date.now(); });
   s.plan = Object.assign({lastMixed:null, since:null}, s.plan); if (!s.plan.since) s.plan.since = Date.now();
   if (!d || !d.secLog){ Object.keys(s.hist || {}).forEach(n => { s.secLog[n] = (s.hist[n] || []).slice(-30); }); }
+  Object.keys(s.secLog || {}).forEach(k => { const n = +k, L = (s.secLog[k] || []).slice(-GOAL_N); if (STAGES.some(x => x.stage === n) && !s.completed.includes(n) && L.filter(x => x).length >= GOAL_K) s.completed.push(n); });
   s.page = {}; s.v = 5; return s;
 }
 let S = migrate(load());
@@ -1070,7 +1071,7 @@ const learnedCount = () => Object.keys(S.rev).filter(id => S.rev[id].learned).le
 const revDue = id => { const r = S.rev[id]; return !!r && !r.learned && (r.due || 0) <= Date.now(); };
 const dueCount = () => Object.keys(S.rev).filter(id => QBY[id] && revDue(id)).length;
 const stageSeen = n => stageOf(n).questions.filter(q => S.q[q.id]).length;
-const lastTen = n => (S.hist[n] || []).slice(-GOAL_N);
+const lastTen = n => (S.secLog[n] || []).slice(-GOAL_N);   // same log as the "Last 20" check on the section card
 const goalMet = n => lastTen(n).filter(x=>x).length >= GOAL_K;
 
 /* ---------- section levels: Practiced → Ready → Mastered (→ Needs review) ---------- */
@@ -1179,7 +1180,7 @@ function nextStepText(n){
   if (lv === "ready"){ const at = checkUnlockAt(n);
     return Date.now() >= at ? "Ready. Take the 15-question mastery check (12/15 to pass)." : `Ready. The mastery check unlocks ${new Date(at).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})}.`; }
   const first = sectionChecks(n).checks.find(c => !c.ok);
-  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Get ${GOAL_K} of your last ${GOAL_N} right in section practice to reach Practiced.`;
+  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Get ${GOAL_K} of your last ${GOAL_N} right in this section to reach Practiced.`;
 }
 function readyCelebrate(n){
   addXP(75, "Section ready"); FX.confetti = 110;
@@ -1939,11 +1940,11 @@ function answer(oi){
   const lvl0 = rankInfo(S.xp).level;
   c.moved = record(q, ok); if (ok) addXP(S.streak >= 5 ? 15 : 10);
   if (c.moved === "up") setTimeout(() => toast("🩹 Mistake fixed · moved to Revised"), 250);
+  if (q.stage && goalMet(q.stage) && !S.completed.includes(q.stage)){ S.completed.push(q.stage); addXP(50, "Lesson complete"); FX.confetti = 90; }
   if (updateReady(q.stage)) readyCelebrate(q.stage);
   P.sn = (P.sn||0) + 1; if (ok) P.sr = (P.sr||0) + 1;
   if (P.mode === "stage"){
     (S.hist[P.stage] = S.hist[P.stage] || []).push(ok); if (S.hist[P.stage].length > 50) S.hist[P.stage] = S.hist[P.stage].slice(-50);
-    if (goalMet(P.stage) && !S.completed.includes(P.stage)){ S.completed.push(P.stage); addXP(50, "Lesson complete"); FX.confetti = 90; }
   } else if (P.mode === "pairs"){ P.n++; if (ok) P.right++; }
   else { P.answers[P.i] = ok; }
   if (P.mode === "stage") S.lastStage = P.stage;
