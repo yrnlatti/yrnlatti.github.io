@@ -199,7 +199,15 @@ h2.sec{font-size:.78em;margin:6px 0 10px 4px;font-weight:700;letter-spacing:.16e
 .mlist{padding:8px}
 .mitem2{position:relative;display:flex;align-items:center;gap:16px;padding:13px 12px;cursor:pointer;border-radius:18px;transition:background .25s,transform .25s var(--ease)}
 .mitem2 + .mitem2{margin-top:2px}
-.mitem2:hover{background:rgba(255,255,255,.05);transform:translateX(3px)}
+.mitem2:hover{background:radial-gradient(220px circle at var(--mx,-999px) var(--my,-999px),rgba(104,160,255,.20),transparent 70%),rgba(255,255,255,.05);transform:translateX(3px)}
+.mitem2::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;background:radial-gradient(160px circle at var(--mx,-999px) var(--my,-999px),rgba(104,160,255,.95),rgba(104,160,255,.35) 45%,transparent 75%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:0;transition:opacity .3s}
+.mitem2:hover::before{opacity:1}
+.mitem2:hover .mt{color:#fff}
+.menus .menu{align-self:stretch}
+.menus .mlist{flex:1;display:flex;flex-direction:column;justify-content:space-around}
+.learnrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.learnrow .mitem2 + .mitem2{margin-top:0}
+@media (max-width:860px){.learnrow{grid-template-columns:1fr}}
 .mitem2 .mi{width:46px;height:46px;border-radius:15px;background:rgba(255,255,255,.05);border:1px solid var(--line);display:grid;place-items:center;color:var(--accent-2);flex:none;transition:transform .4s var(--ease),background .3s,color .3s,box-shadow .3s}
 .mitem2:hover .mi{background:var(--grad);color:#fff;border-color:transparent;box-shadow:0 8px 24px rgba(90,154,255,.45);transform:translateY(-2px) rotate(-6deg)}
 .mitem2 .mt{font-weight:700;font-size:1.04em;display:flex;align-items:center;gap:8px}
@@ -1391,7 +1399,7 @@ function showAch(a){
 const fxOpen = () => !!document.querySelector("#fxRoot .lvlup");
 
 /* ---------- light that follows the cursor ---------- */
-const GLOW = ".card,.mlist,.tile,.stagecard,.hero-card,.mfun,.opt";
+const GLOW = ".card,.mlist,.tile,.stagecard,.hero-card,.mfun,.opt,.mitem2";
 let lit = [];
 document.addEventListener("pointermove", e => {
   document.body.classList.add("pointer");
@@ -1565,26 +1573,26 @@ function homeHTML(){
   const done = STAGES.filter(s => S.completed.includes(s.stage)).length;
   const m = mistakeCount(), pairs = ALLQ.filter(q => q.type==="compare"||q.type==="trap").length;
   const mk = S.cp.mock || {}, mk2 = S.cp.mock2 || {}, mx = S.cp.mixed || {}, p1 = PAPER(1).length, p2 = PAPER(2).length;
-  const menus = `<div class="menus"><div class="stack" style="gap:18px;min-width:0">
-    <div class="menu"><h2 class="sec">Learn</h2><div class="mlist">
+  const menus = `<div class="stack" style="gap:18px;min-width:0">
+    <div class="menu"><h2 class="sec">Learn</h2><div class="mlist learnrow">
       ${menuItem("lessons", icon.lessons, "Lessons", `One lesson per slide deck, in class order: read, then practice to 16 of 20 · ${done}/${STAGES.length} done`)}
       ${menuItem("glossary", icon.gloss, "Glossary", `${GLOSS.length} key terms from the lessons, searchable`)}
       ${menuItem("ach", icon.trophy, "Titles & achievements", `${Object.keys(S.ach||{}).length}/${ACH.length} achievements · ${RANKS.length} titles to earn`)}
     </div></div>
-    <div class="menu"><h2 class="sec">Prepare for the exam</h2><div class="mlist">
-      ${menuItem("mixed", icon.paper, "Mixed test", `Sessions 1–26, without the simulation · exam format · ${MIXED_N} questions, 70:00${mx.best!=null?` · best ${mx.best}/${MIXED_N}`:""}`)}
-      ${(COURSE.papers || []).filter(pp => PAPER(pp.n).length).map(pp => { const c = S.cp[paperKey(pp.n)] || {}, len = PAPER(pp.n).length;
-        return menuItem("mock", icon.star, esc(pp.title), `${esc(pp.sub)} · ${len} questions${c.best!=null?` · best ${c.best}/${len}`:""}`, "", `data-paper="${pp.n}"`); }).join("")}
-      ${BLOCKS.map(b => menuItem("cp", icon.flag, b.name + " review", `${b.n} questions from ${b.sub.toLowerCase()}, weighted to your mistakes${S.cp[b.key]&&S.cp[b.key].best!=null?` · best ${S.cp[b.key].best}/${b.n}`:""}`, "", `data-block="${b.key}"`)).join("")}
-    </div></div>
-  </div>
+  <div class="menus">
     <div class="menu"><h2 class="sec">Practice</h2><div class="mlist">
-      ${menuItem("fast", icon.bolt, "Fast review", "10 questions from every stage, corrected at once")}
+      ${menuItem("fast", icon.bolt, "Fast review", "25 questions from every section, corrected at once")}
       ${menuItem("mistakes", icon.redo, "Mistakes", "Sorted by section. Get one right and it moves to Revised", m ? ` <span class="cnt">${m}</span>` : "")}
       ${menuItem("revised", icon.check, "Revised mistakes", "Questions you once missed, then nailed: keep them sharp", revisedCount() ? ` <span class="cnt soft">${revisedCount()}</span>` : "", 'data-tab="rev"')}
       ${menuItem("pairs", icon.pairs, "Confusing pairs", `Only look-alike concepts and traps · ${pairs} questions`)}
     </div></div>
-  </div>`;
+    <div class="menu"><h2 class="sec">Prepare for the exam</h2><div class="mlist">
+      ${menuItem("mixed", icon.paper, "Mixed test", `All ${STAGES.length} sections · exam format · ${MIXED_N} questions, ${COURSE.exam.minutes}:00${mx.best!=null?` · best ${mx.best}/${MIXED_N}`:""}`)}
+      ${(COURSE.papers || []).filter(pp => PAPER(pp.n).length).map(pp => { const c = S.cp[paperKey(pp.n)] || {}, len = PAPER(pp.n).length;
+        return menuItem("mock", icon.star, esc(pp.title), `${esc(pp.sub)} · ${len} questions${c.best!=null?` · best ${c.best}/${len}`:""}`, "", `data-paper="${pp.n}"`); }).join("")}
+      ${BLOCKS.map(b => menuItem("cp", icon.flag, b.name + " review", `${b.n} questions from ${b.sub.toLowerCase()}, weighted to your mistakes${S.cp[b.key]&&S.cp[b.key].best!=null?` · best ${S.cp[b.key].best}/${b.n}`:""}`, "", `data-block="${b.key}"`)).join("")}
+    </div></div>
+  </div></div>`;
   const per = innerWidth < 720 ? 3 : 99;   // desktop: the whole block on one line
   S.page = S.page || {}; S.fold = S.fold || {};
   const road = `<section class="card road">${rateBarHTML()}` + BLOCKS.map(b => {
@@ -1610,7 +1618,7 @@ function homeHTML(){
       <div class="lvwrap"><div class="lvnext">${esc(nextStepText(sel))}</div>${checksHTML(sel)}</div></div>
       </div></div>`;
   }).join(`<div class="rsep"></div>`) + `</section>`;
-  return `<div class="stack">${road}${planCardHTML()}${menus}${heroHTML()}${weekCardHTML()}</div>`;
+  return `<div class="stack">${road}${heroHTML()}${weekCardHTML()}${planCardHTML()}${menus}</div>`;
 }
 
 
@@ -1720,7 +1728,7 @@ function startList(mode, list, opts){
   P = Object.assign({mode, list, i:0, answers:[], picks:[], orders:list.map(()=>S.settings.shuffle?shuffle([0,1,2,3]):[0,1,2,3])}, opts);
   P.cur = {q:list[0], order:P.orders[0], picked:null}; go({name:"quiz"});
 }
-const startFast = () => startList("fast", weightedSample(ALLQ, 10, covW), {title:"Fast review", feedback:true});
+const startFast = () => startList("fast", weightedSample(ALLQ, 25, covW), {title:"Fast review", feedback:true});
 function startReview(tab, stage){
   const src = tab === "rev" ? S.rev : S.mist;
   let ids = Object.keys(src).filter(id => QBY[id] && (!stage || QBY[id].stage === stage));
