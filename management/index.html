@@ -1814,7 +1814,7 @@ const startFast = () => startList("fast", weightedSample(ALLQ, 25, covW), {title
 function startReview(tab, stage){
   const src = tab === "rev" ? S.rev : S.mist;
   let ids = Object.keys(src).filter(id => QBY[id] && (!stage || QBY[id].stage === stage));
-  if (tab === "rev"){ const open = ids.filter(id => !S.rev[id].learned); if (open.length) ids = open;
+  if (tab === "rev"){ ids = ids.filter(id => !S.rev[id].learned);   // only questions still in Revised; Learned ones stay out
     ids = shuffle(ids.filter(revDue)).concat(shuffle(ids.filter(id => !revDue(id)))); } else ids = shuffle(ids);
   const nm = stage ? " · " + stageOf(stage).short : "";
   startList("review", ids.map(id => QBY[id]), {title:(tab === "rev" ? "Revised mistakes" : "Mistakes review") + nm, feedback:true, tab:tab || "open"});
@@ -2041,11 +2041,12 @@ function mistakesHTML(){
   const secs = STAGES.filter(s => bySec[s.stage]);
   const sel = V.sec && bySec[V.sec] ? V.sec : 0;
   const shown = secs.filter(s => !sel || s.stage === sel);
-  const nShown = sel ? bySec[sel].length : ids.length;
+  const todo = id => tab !== "rev" || !S.rev[id].learned, nTodo = st => (bySec[st] || []).filter(todo).length;
+  const nShown = sel ? nTodo(sel) : ids.filter(todo).length;
   const item = id => { const q = QBY[id], m = src[id] || {};
     const meta = tab === "rev" ? `<span>✓ Fixed <b>${ago(m.t)}</b></span><span>Missed <b>${m.w||1}×</b> before</span>${m.learned?"<span>🎓 <b>Learned</b></span>":`<span>Right once more → <b>Learned</b></span>`}` : `<span>✗ Missed <b>${m.w||1}×</b></span><span>Last miss <b>${ago(m.t)}</b></span>`;
     return `<div class="mitem">${esc(q.question)}${m.g && tab !== "rev" ? `<span class="tag">guessed</span>` : ""}<div class="a">→ ${esc(q.options[q.answer])}</div><div class="mm">${meta}${q.type==="exam"?"<span>Past midterm</span>":""}${q.session?`<span>Session ${q.session}</span>`:""}</div></div>`; };
-  const groups = shown.map(s => `<div class="mgroup"><div class="gh"><span class="sw" style="background:${stageColor(s.stage)}"></span><h3>${esc(s.short)} <span class="faint">· ${esc(s.title)} (${bySec[s.stage].length})</span></h3><button class="btn ghost sm" data-act="review" data-tab="${tab}" data-stage="${s.stage}">${tab==="rev"?"Review":"Retry"} section →</button></div>${tab === "rev" ? revGroups(bySec[s.stage], item) : bySec[s.stage].sort((x,y)=>((src[y]||{}).t||0)-((src[x]||{}).t||0)).map(item).join("")}</div>`).join("");
+  const groups = shown.map(s => `<div class="mgroup"><div class="gh"><span class="sw" style="background:${stageColor(s.stage)}"></span><h3>${esc(s.short)} <span class="faint">· ${esc(s.title)} (${bySec[s.stage].length})</span></h3>${nTodo(s.stage) ? `<button class="btn ghost sm" data-act="review" data-tab="${tab}" data-stage="${s.stage}">${tab==="rev"?"Review "+nTodo(s.stage):"Retry section"} →</button>` : `<span class="faint" style="font-size:.85em">All learned ✓</span>`}</div>${tab === "rev" ? revGroups(bySec[s.stage], item) : bySec[s.stage].sort((x,y)=>((src[y]||{}).t||0)-((src[x]||{}).t||0)).map(item).join("")}</div>`).join("");
   const empty = tab === "rev"
     ? `<div class="empty"><span class="e">🩹</span>No revised mistakes yet.<br>Get a mistake right once and it lands here, so you can keep it sharp.</div>`
     : `<div class="empty"><span class="e">${S.revTotal ? "🎉" : "🌱"}</span>${S.revTotal ? "No open mistakes. Every one is fixed!" : "Nothing here yet. Questions you get wrong will show up here, sorted by section."}</div>`;
@@ -2056,7 +2057,7 @@ function mistakesHTML(){
       <div class="st tot" data-act="mtab" data-tab="rev" role="button" tabindex="0"><b>${learnedCount()}</b><span>Learned</span></div></div>
     <section class="card">
       <div class="block-head" style="margin-bottom:0;align-items:center;flex-wrap:wrap"><div class="tabs"><button class="${tab==="open"?"on":""}" data-act="mtab" data-tab="open">Mistakes · ${mistakeCount()}</button><button class="${tab==="rev"?"on":""}" data-act="mtab" data-tab="rev">Revised · ${revisedCount()}</button></div>
-        <button class="btn" data-act="review" data-tab="${tab}" data-stage="${sel||""}" ${nShown?"":"disabled"}>${tab==="rev"?"Review":"Retry"} ${nShown} →</button></div>
+        <button class="btn" data-act="review" data-tab="${tab}" data-stage="${sel||""}" ${nShown?"":"disabled"}>${tab==="rev"?"Review "+nShown+" revised":"Retry "+nShown} →</button></div>
       ${secs.length ? `<div class="chips"><button class="${!sel?"on":""}" data-act="msec" data-stage="0">All sections <em>${ids.length}</em></button>${secs.map(s => `<button class="${sel===s.stage?"on":""}" data-act="msec" data-stage="${s.stage}"><i style="background:${stageColor(s.stage)}"></i>${esc(s.short)} <em>${bySec[s.stage].length}</em></button>`).join("")}</div>` : ""}
       ${ids.length ? groups : empty}
     </section></div>`;
