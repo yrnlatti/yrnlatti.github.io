@@ -787,6 +787,13 @@ main,header.top{transition:margin-right .28s var(--ease)}
 body.gated{overflow:hidden}
 body.gated .nbtoggle,body.gated .nbhot,body.gated .nb{display:none!important}
 #gate{position:fixed;inset:0;z-index:99;display:grid;place-items:center;padding:20px;background:radial-gradient(90% 60% at 50% 100%,#120c38 0%,rgba(5,4,13,.96) 65%);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:opacity .45s var(--ease)}
+#gate .gtabs{display:flex;gap:4px;padding:4px;margin-top:16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+#gate .gtabs button{flex:1;padding:9px 8px;border-radius:10px;border:0;background:none;color:var(--muted);font:inherit;font-weight:700;cursor:pointer;transition:background .2s,color .2s}
+#gate .gtabs button.on{background:var(--accent-soft);color:var(--text);box-shadow:inset 0 0 0 1px rgba(167,139,250,.35)}
+#gate .gpw{position:relative}#gate .gpw input{padding-right:70px}
+#gate .gshow{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--muted);font:inherit;font-size:.85em;font-weight:700;padding:6px 8px;cursor:pointer}
+#gate .glinks{margin-top:10px;font-size:.9em;color:var(--muted)}#gate .glinks a{color:var(--accent-2);font-weight:600}
+#gate .gok{color:var(--green);font-size:.9em;margin-top:8px;line-height:1.45}#gate .gsmall{font-size:.8em;margin:14px 0 0}
 #gate.out{opacity:0;pointer-events:none}
 #gate .gcard{width:min(440px,100%);text-align:center;padding:34px 28px 22px;border-radius:28px;background:var(--glass);border:1px solid var(--line-2);box-shadow:0 30px 80px rgba(0,0,0,.5),0 0 60px rgba(110,80,250,.18)}
 #gate .glogo{width:58px;height:58px;margin:0 auto 18px;border-radius:18px;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 10px 30px rgba(110,80,250,.45)}
@@ -2231,7 +2238,7 @@ function renderNotebook(){
 })();
 
 
-/* ---------- account: IE email-link sign-in + cloud progress (Firebase) ---------- */
+/* ---------- account: IE email + password sign-in + cloud progress (Firebase) ---------- */
 // Students sign in with their IE email (a link arrives in Outlook). Progress is kept in Firestore
 // at progress/{uid} so it follows them to any device; localStorage stays as the fast local copy.
 const FIREBASE_CONFIG = COURSE.signin && COURSE.signin.firebase;   // null = no sign-in, progress stays in the browser
@@ -2247,33 +2254,45 @@ function gateShell(inner){
   return `<div class="gcard"><div class="glogo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-2h14v2"/></svg></div>${inner}
     <div class="gfoot">Marketing Fundamentals · IE University</div></div>`;
 }
+function gateTabs(mode){ return `<div class="gtabs" role="tablist"><button type="button" class="${mode==="signin"?"on":""}" data-gmode="signin">Sign in</button><button type="button" class="${mode==="create"?"on":""}" data-gmode="create">Create account</button></div>`; }
 function showGate(state, extra){
   document.body.classList.add("gated");
   const g = gateEl(); g.classList.remove("out");
-  const email = extra && extra.email || "";
-  if (state === "form" || state === "confirm"){
-    g.innerHTML = gateShell(`<h1>${state === "confirm" ? "Confirm your email" : `Sign in to <span class="gt">Marketing Trainer</span>`}</h1>
-      <p>${state === "confirm" ? `Type your ${esc(SI.orgShort || "")} email once more to sign in <b>on this device</b>.` : `Use your ${esc(SI.orgName || "")} email. We'll send you a sign-in link, with no password needed. Your progress then follows you to every device you sign in on.`}</p>
-      ${state === "form" ? `<div class="gnote">📱💻 Open the email <b>on the device you want to study on</b>. The link signs in the device where you tap it.</div>` : ""}
-      <form id="gform" novalidate><input id="gmail" type="email" autocomplete="email" inputmode="email" placeholder="${esc(SI.placeholder || "you@example.com")}" value="${esc(email)}" aria-label="IE email">
-      <button class="btn big" type="submit">${state === "confirm" ? "Sign in on this device" : "Send me a sign-in link"} →</button></form>
-      <div class="gerr" id="gerr">${extra && extra.err ? esc(extra.err) : ""}</div>`);
+  extra = extra || {};
+  const email = extra.email || lsGet(EMAIL_KEY) || "";
+  if (state === "form"){
+    const mode = extra.mode || (lsGet(HAS_ACC_KEY) ? "signin" : "create"), create = mode === "create";
+    g.innerHTML = gateShell(`<h1>Sign in to <span class="gt">Marketing Trainer</span></h1>
+      <p>${create ? "New here? Create an account with your IE University email and a password. Your progress then follows you to every device." : "Welcome back. Use your IE email and your password."}</p>
+      ${gateTabs(mode)}
+      <form id="gform" novalidate>
+        <input id="gmail" type="email" autocomplete="username" inputmode="email" placeholder="name@student.ie.edu" value="${esc(email)}" aria-label="IE email">
+        <div class="gpw"><input id="gpass" type="password" autocomplete="${create ? "new-password" : "current-password"}" placeholder="${create ? "Choose a password (6+ characters)" : "Password"}" aria-label="Password"><button type="button" class="gshow" id="gshow">Show</button></div>
+        <button class="btn big" type="submit">${create ? "Create account" : "Sign in"} →</button></form>
+      <div class="gerr" id="gerr">${extra.err ? esc(extra.err) : ""}</div>
+      ${extra.ok ? `<div class="gok">${esc(extra.ok)}</div>` : ""}
+      <div class="glinks">${create ? `Already have an account? <a href="#" data-gmode="signin">Sign in</a>` : `<a href="#" id="gforgot">Forgot password?</a>`}</div>
+      <p class="faint gsmall">Signed in before with an email link? Your account and progress are still there: choose <b>Sign in → Forgot password?</b> once to set a password.</p>`);
+    const f = g.querySelector("#gform"), inp = g.querySelector("#gmail"), pw = g.querySelector("#gpass"), er = g.querySelector("#gerr");
+    g.querySelectorAll("[data-gmode]").forEach(el => el.addEventListener("click", e => { e.preventDefault(); showGate("form", {mode: el.dataset.gmode, email: inp.value.trim()}); }));
+    g.querySelector("#gshow").onclick = () => { const show = pw.type === "password"; pw.type = show ? "text" : "password"; g.querySelector("#gshow").textContent = show ? "Hide" : "Show"; };
+    const fg = g.querySelector("#gforgot"); if (fg) fg.addEventListener("click", e => { e.preventDefault(); resetPassword(inp.value.trim().toLowerCase()); });
+    setTimeout(() => (email ? pw : inp).focus(), 50);
+    f.addEventListener("submit", e => { e.preventDefault(); const v = inp.value.trim().toLowerCase(), p = pw.value;
+      if (!IE_EMAIL.test(v)){ er.textContent = "Please use your IE email (ending in @student.ie.edu or @ie.edu)."; shakeEl(inp); return; }
+      if (p.length < 6){ er.textContent = create ? "Choose a password of at least 6 characters." : "Type your password."; shakeEl(pw); return; }
+      passwordAuth(mode, v, p); });
+  } else if (state === "confirm"){   // an old email sign-in link opened on a new device
+    g.innerHTML = gateShell(`<h1>Confirm your email</h1><p>Type your IE email once more to sign in <b>on this device</b>.</p>
+      <form id="gform" novalidate><input id="gmail" type="email" autocomplete="email" inputmode="email" placeholder="name@student.ie.edu" aria-label="IE email">
+      <button class="btn big" type="submit">Sign in on this device →</button></form><div class="gerr" id="gerr"></div>`);
     const f = g.querySelector("#gform"), inp = g.querySelector("#gmail");
     setTimeout(() => inp.focus(), 50);
     f.addEventListener("submit", e => { e.preventDefault(); const v = inp.value.trim().toLowerCase();
-      if (!IE_EMAIL.test(v)){ g.querySelector("#gerr").textContent = `Please use your ${esc(SI.orgShort || "")} email (${esc(SI.emailHint || "")}).`; shakeEl(inp); return; }
-      state === "confirm" ? finishLink(v) : sendLink(v); });
-  } else if (state === "sent"){
-    g.innerHTML = gateShell(`<div class="gbig">📬</div><h1>Check your email</h1>
-      <p>We sent a sign-in link to <b>${esc(email)}</b>.</p>
-      <div class="gnote">Open the email <b>on this device</b> and tap the link. It signs in the device where you tap it. To study on your phone, open it on your phone instead.</div>
-      <p class="faint">Not there after a minute? Check <b>Junk Email</b> and the <b>Other</b> tab. The email comes from <b>noreply@${esc(FIREBASE_CONFIG ? FIREBASE_CONFIG.authDomain : "")}</b>.</p>
-      <div class="grow"><button class="btn ghost" id="gresend">Resend link</button><button class="btn ghost" id="gother">Use another email</button></div>
-      <div class="gerr" id="gerr"></div>`);
-    g.querySelector("#gresend").onclick = () => sendLink(email, true);
-    g.querySelector("#gother").onclick = () => { lsSet(EMAIL_KEY, null); showGate("form"); };
+      if (!IE_EMAIL.test(v)){ g.querySelector("#gerr").textContent = "Please use your IE email (ending in @student.ie.edu or @ie.edu)."; shakeEl(inp); return; }
+      finishLink(v); });
   } else if (state === "busy"){
-    g.innerHTML = gateShell(`<div class="gspin"></div><h1>${esc(extra && extra.msg || "Signing you in…")}</h1>`);
+    g.innerHTML = gateShell(`<div class="gspin"></div><h1>${esc(extra.msg || "Signing you in…")}</h1>`);
   } else if (state === "offline"){
     g.innerHTML = gateShell(`<h1>Can't reach the sign-in service</h1><p>Check your internet connection and try again. You can still study on this device; progress syncs once you sign in.</p>
       <div class="grow"><button class="btn" id="gretry">Try again</button><button class="btn ghost" id="glocal">Study offline</button></div>`);
@@ -2281,26 +2300,37 @@ function showGate(state, extra){
     g.querySelector("#glocal").onclick = () => hideGate();
   }
 }
-function linkSettings(){ return {url: location.origin + location.pathname, handleCodeInApp: true}; }
-function sendLink(email, again){
-  if (!again) showGate("busy", {msg:"Sending your link…"});
-  CLOUD.auth.sendSignInLinkToEmail(email, linkSettings()).then(() => {
-    lsSet(EMAIL_KEY, email);
-    showGate("sent", {email}); if (again) toast("Link sent again");
-  }).catch(err => showGate("form", {email, err: friendlyAuthError(err)}));
+const HAS_ACC_KEY = "mt-has-account";
+function passwordAuth(mode, email, pw){
+  showGate("busy", {msg: mode === "create" ? "Creating your account…" : "Signing you in…"});
+  lsSet(EMAIL_KEY, email);
+  (mode === "create" ? CLOUD.auth.createUserWithEmailAndPassword(email, pw) : CLOUD.auth.signInWithEmailAndPassword(email, pw))
+    .then(() => lsSet(HAS_ACC_KEY, "1"))
+    .catch(err => showGate("form", {mode, email, err: friendlyAuthError(err)}));
+}
+function resetPassword(email){
+  if (!IE_EMAIL.test(email)){ showGate("form", {mode:"signin", email, err:"Type your IE email above first, then tap Forgot password."}); return; }
+  showGate("busy", {msg:"Sending a reset email…"});
+  CLOUD.auth.sendPasswordResetEmail(email)
+    .then(() => { lsSet(HAS_ACC_KEY, "1"); showGate("form", {mode:"signin", email, ok:`If ${email} has an account, an email to set a new password is on its way. Check Junk Email and the Other tab too (from noreply@${FIREBASE_CONFIG.authDomain}).`}); })
+    .catch(err => showGate("form", {mode:"signin", email, err: friendlyAuthError(err)}));
 }
 function finishLink(email){
   showGate("busy");
   CLOUD.auth.signInWithEmailLink(email, location.href).then(() => {
-    lsSet(EMAIL_KEY, null);
+    lsSet(EMAIL_KEY, email); lsSet(HAS_ACC_KEY, "1");
     history.replaceState(null, "", location.pathname);
-  }).catch(err => { history.replaceState(null, "", location.pathname); showGate("form", {email, err: friendlyAuthError(err)}); });
+  }).catch(err => { history.replaceState(null, "", location.pathname); showGate("form", {mode:"signin", email, err: friendlyAuthError(err)}); });
 }
 function friendlyAuthError(err){
   const c = err && err.code || "";
-  if (c.includes("invalid-action-code") || c.includes("expired")) return "That link has expired or was already used. Send yourself a new one.";
+  if (/invalid-credential|invalid-login-credentials|wrong-password|user-not-found/.test(c)) return "Email or password is wrong. New here? Choose Create account. Never set a password? Tap Forgot password.";
+  if (c.includes("email-already-in-use")) return "There's already an account with this email. Sign in instead (tap Forgot password if you never set one).";
+  if (c.includes("weak-password")) return "Choose a stronger password (at least 6 characters).";
+  if (c.includes("invalid-action-code") || c.includes("expired")) return "That link has expired or was already used. Sign in with your password instead.";
   if (c.includes("invalid-email")) return "That email address doesn't look right.";
-  if (c.includes("too-many-requests") || c.includes("quota")) return "Too many attempts. Wait a few minutes and try again.";
+  if (c.includes("too-many-requests") || c.includes("quota")) return "Too many tries in a row. Wait a few minutes, or tap Forgot password.";
+  if (c.includes("operation-not-allowed")) return "Password sign-in isn't switched on yet. Please tell the trainer's owner.";
   if (c.includes("network")) return "No connection. Check your internet and try again.";
   return "Something went wrong (" + (c || "unknown") + "). Please try again.";
 }
@@ -2370,7 +2400,6 @@ function initCloud(){
     CLOUD.user = user;
     if (user){ hideGate(); cloudPull(true); }
     else if (viaLink && firstState){ /* the link flow above shows its own screen */ }
-    else if (lsGet(EMAIL_KEY)) showGate("sent", {email: lsGet(EMAIL_KEY)});   // link already sent from this device
     else showGate("form");
     firstState = false;
   });
