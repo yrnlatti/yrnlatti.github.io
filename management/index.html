@@ -823,6 +823,8 @@ body.gated .nbtoggle,body.gated .nbhot,body.gated .nb{display:none!important}
 .ratechip.r-good{background:var(--green-soft);color:var(--green);border-color:rgba(52,211,153,.3)}
 .ratechip.r-mid{background:rgba(251,191,36,.12);color:var(--amber);border-color:rgba(251,191,36,.3)}
 .ratechip.r-low{background:var(--red-soft);color:var(--red);border-color:rgba(251,113,133,.3)}
+.liverate{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.liverate .lrl{color:var(--muted);font-size:.8em}
 .ratechip.r-none{background:var(--glass-2);color:var(--faint);border-color:var(--line)}
 a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .rn .ratechip{margin-top:6px}
@@ -1751,6 +1753,14 @@ function buildToday(){
 const startToday = () => startList("today", buildToday(), {title:"Today's session", feedback:true});
 
 const streakHTML = () => S.streak >= 2 ? `<span class="streak ${S.streak % 5 === 0 ? "hot" : ""}" title="Right answers in a row">🔥 ${S.streak}</span>` : "";
+/* live success rate on the question screen: this session's right/answered, plus the section's all-time rate in section practice */
+function liveRate(){
+  if (V.name === "quiz" && !P.feedback) return "";
+  const n = P.sn||0, r = P.sr||0, pct = n ? Math.round(100*r/n) : null;
+  let h = `<span class="liverate"><span class="lrl">This session</span><span class="ratechip r-${rateCls(pct)}" title="${r} right out of ${n} answered">${n ? pct+"% · "+r+"/"+n : "–"}</span>`;
+  if (P.mode === "stage"){ const sr = secRate(P.stage); h += `<span class="lrl">Section</span><span class="ratechip r-${rateCls(sr.pct)}" title="${sr.c} right out of ${sr.n} answers, all time">${sr.n ? sr.pct+"%" : "–"}</span>`; }
+  return h + `</span>`;
+}
 function quizTop(){
   if (P.mode === "stage"){
     const lt = lastTen(P.stage), segs = []; for (let i=0;i<GOAL_N;i++) segs.push(`<span class="seg ${lt[i]===true?"g":lt[i]===false?"r":""}"></span>`);
@@ -1758,12 +1768,12 @@ function quizTop(){
     if (goalMet(P.stage) && sectionLevel(P.stage) === "practiced"){ const nx = stageOf(P.stage+1);
       top += `<div class="banner"><div>✓ <strong>Practiced.</strong> You got ${lt.filter(x=>x).length} of your last ${GOAL_N}. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
     top += `<div class="lvline">${levelPill(P.stage) || `<span class="lvpill lv-none">Not started</span>`}<span>${esc(nextStepText(P.stage))}</span>${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Take mastery check</button>`:""}</div>`;
-    return top + `<div class="goal"><span>Goal: <strong>${GOAL_K} of your last ${GOAL_N}</strong> correct</span><span class="segs">${segs.join("")}</span>${streakHTML()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
+    return top + `<div class="goal"><span>Goal: <strong>${GOAL_K} of your last ${GOAL_N}</strong> correct</span><span class="segs">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
-  if (P.mode === "pairs") return `<div class="goal"><span><strong>Confusing pairs</strong> · ${P.right}/${P.n} right this session</span>${streakHTML()}<span class="right">${P.pool.length} look-alike questions</span></div>`;
+  if (P.mode === "pairs") return `<div class="goal"><span><strong>Confusing pairs</strong> · ${P.right}/${P.n} right this session</span>${streakHTML()}${liveRate()}<span class="right">${P.pool.length} look-alike questions</span></div>`;
   const segs = P.list.map((_,i) => `<span class="seg ${P.feedback ? (P.answers[i]===true?"g":P.answers[i]===false?"r":"") : (P.picks[i]!=null?"p":"")}"></span>`).join("");
   const timer = P.endAt ? `<span class="timer" id="timer"></span>` : "";
-  return `<div class="goal"><span><strong>${esc(P.title)}</strong> · question ${P.i+1} of ${P.list.length}</span>${P.list.length<=50?`<span class="segs">${segs}</span>`:""}<span class="right">${timer || (P.feedback ? "" : "Answers shown at the end")}</span></div>`;
+  return `<div class="goal"><span><strong>${esc(P.title)}</strong> · question ${P.i+1} of ${P.list.length}</span>${P.list.length<=50?`<span class="segs">${segs}</span>`:""}${liveRate()}<span class="right">${timer || (P.feedback ? "" : "Answers shown at the end")}</span></div>`;
 }
 function quizHTML(){
   const c = P.cur, q = c.q, s = stageOf(q.stage);
@@ -1805,6 +1815,7 @@ function answer(oi){
   c.moved = record(q, ok); if (ok) addXP(S.streak >= 5 ? 15 : 10);
   if (c.moved === "up") setTimeout(() => toast("🩹 Mistake fixed · moved to Revised"), 250);
   if (updateReady(q.stage)) readyCelebrate(q.stage);
+  P.sn = (P.sn||0) + 1; if (ok) P.sr = (P.sr||0) + 1;
   if (P.mode === "stage"){
     (S.hist[P.stage] = S.hist[P.stage] || []).push(ok); if (S.hist[P.stage].length > 50) S.hist[P.stage] = S.hist[P.stage].slice(-50);
     if (goalMet(P.stage) && !S.completed.includes(P.stage)){ S.completed.push(P.stage); addXP(50, "Lesson complete"); FX.confetti = 90; }
@@ -1826,6 +1837,7 @@ function guessed(){
   S.streak = 0; updateReady(q.stage);
   if (q.id in S.rev){ if (c.moved === "up") S.revTotal = Math.max(0, (S.revTotal||1) - 1); delete S.rev[q.id]; }
   S.mist[q.id] = {t:Date.now(), w:1, g:1}; c.guessed = true; c.moved = null;
+  if (P.sr) P.sr--; if (P.mode === "pairs" && P.right) P.right--; else if (P.answers && P.answers[P.i] === true) P.answers[P.i] = false;
   save(); render(true); toast("🤞 Added to Mistakes so it comes back");
 }
 /* auto-advance (Settings): after a correct answer go on by itself; wrong answers wait so the explanation can be read */
