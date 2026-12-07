@@ -278,6 +278,7 @@ h2.sec{font-size:.78em;margin:6px 0 10px 4px;font-weight:700;letter-spacing:.16e
 @media (max-width:720px){ .road{padding:18px} .rtrack{grid-template-columns:36px 1fr 36px 84px} .rarrow{width:36px;height:36px} .rhead .sub{display:none} .rn .dot{width:42px;height:42px} }
 
 /* ---------- lesson ---------- */
+.qacts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ltop{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:12px}
 h1.lt{font-size:2.3em;line-height:1.1;margin:6px 0 12px;letter-spacing:-.03em;text-wrap:balance}
 .topics{color:var(--muted);margin-bottom:18px}
@@ -1770,6 +1771,7 @@ function resetSection(n){
   if (P && P.mode === "stage" && P.stage === n){ P.sn = 0; P.sr = 0; P.cur = present(pickQuestion(P.pool)); }
   render(); toast("↺ " + stageOf(n).short + " reset · start fresh");
 }
+const qtopActs = () => P && P.mode === "stage" ? `<span class="qacts">${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Mastery check</button>`:""}${resetSecBtn(P.stage)}</span>` : "";
 const resetSecBtn = (n, cls) => `<button class="btn ghost sm ${cls||""}" data-act="secreset" data-stage="${n}" title="Clear this section's answers, success rate, mistakes and level">↺ Reset section</button>`;
 function quizTop(){
   if (P.mode === "stage"){
@@ -1777,7 +1779,7 @@ function quizTop(){
     const s = stageOf(P.stage); let top = "";
     if (goalMet(P.stage) && sectionLevel(P.stage) === "practiced"){ const nx = stageOf(P.stage+1);
       top += `<div class="banner"><div>✓ <strong>Practiced.</strong> You got ${lt.filter(x=>x).length} of your last ${GOAL_N}. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
-    top += `<div class="lvline">${levelPill(P.stage) || `<span class="lvpill lv-none">Not started</span>`}<span>${esc(nextStepText(P.stage))}</span>${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Take mastery check</button>`:""}${resetSecBtn(P.stage)}</div>`;
+    /* level line removed here to keep the question screen compact; its buttons sit in the header row (qtopActs) */
     return top + `<div class="goal"><span>Goal: <strong>${GOAL_K} of your last ${GOAL_N}</strong> correct</span><span class="segs">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
   if (P.mode === "pairs") return `<div class="goal"><span><strong>Confusing pairs</strong> · ${P.right}/${P.n} right this session</span>${streakHTML()}${liveRate()}<span class="right">${P.pool.length} look-alike questions</span></div>`;
@@ -1806,7 +1808,7 @@ function quizHTML(){
   }
   const back = P.mode==="review" ? "mistakes\" data-tab=\"" + (P.tab||"open") : "home";
   const sessTxt = q.session ? "S"+q.session : "PM";
-  return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="${back}" aria-label="Back">←</button><div class="caps">${esc(P.title)}</div></div>
+  return `<div class="stack"><div class="ltop" style="margin:0"><span class="qacts"><button class="round" data-act="${back}" aria-label="Back">←</button>${qtopActs()}</span><div class="caps">${esc(P.title)}</div></div>
     ${quizTop()}
     <section class="card qcard">
       <div class="qhead"><div class="badge">${sessTxt}</div><div><div class="tp">${esc(q.topic)}</div><div class="ml">${esc(s.title)}${q.session?" · Session "+q.session:""}</div></div><span class="chips2">${COV_LABEL[q.cov]?`<span class="chip cov cov-${q.cov}" title="${COV_LABEL[q.cov][1]}">${COV_LABEL[q.cov][0]}</span>`:""}<span class="chip">${TYPE_LABEL[q.type]||q.type}</span></span></div>
