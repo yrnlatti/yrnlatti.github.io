@@ -9,7 +9,7 @@
 <style>
 /* Near-black night, glass cards, one violet eclipse on the horizon. */
 :root{
-  --bg:#05040d; --bg-2:#0a0820; --glass:rgba(13,10,32,.8); --glass-2:rgba(255,255,255,.06); --glass-3:rgba(255,255,255,.09);
+  --bg:#05040d; --bg-2:#0a0820; --glass:rgba(13,10,32,.88); --glass-2:rgba(255,255,255,.06); --glass-3:rgba(255,255,255,.09);
   --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.15);
   --text:#f1f0ff; --muted:#9a9cc4; --faint:#63668f;
   --violet:#8b5cf6; --accent:#a78bfa; --accent-2:#c4b5fd; --pink:#8b5cf6; --pink-2:#c9b8ff; --orange:#fb923c; --amber:#fbbf24;
@@ -43,7 +43,8 @@ a{color:inherit}
   box-shadow:inset 3px -3px 0 rgba(215,205,255,.55),inset 18px -18px 50px rgba(120,95,255,.4),-14px 14px 70px rgba(110,80,250,.35);
   animation:eclipse 11s ease-in-out infinite alternate-reverse}
 .bgfx .b3{left:-20vmax;top:-25vmax;width:70vmax;height:70vmax;border-radius:50%;background:radial-gradient(circle,rgba(70,60,220,.18),transparent 62%)}
-@keyframes eclipse{from{filter:brightness(.92)}to{filter:brightness(1.12)}}
+@keyframes eclipse{from{opacity:.86}to{opacity:1}}
+.bgfx .b1,.bgfx .b2{will-change:opacity}
 .bgfx .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.3px);background-size:26px 26px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 10%,transparent 75%);mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 10%,transparent 75%)}
 .bgfx canvas{position:absolute;inset:0;width:100%;height:100%}
 .cursorlight{position:fixed;left:0;top:0;width:640px;height:640px;margin:-320px 0 0 -320px;border-radius:50%;pointer-events:none;z-index:-1;background:radial-gradient(circle,rgba(167,139,250,.13),rgba(139,104,255,.06) 35%,transparent 65%);opacity:0;transition:opacity .6s;will-change:transform}
@@ -84,7 +85,7 @@ header.top::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height
 main{padding:30px 0 80px}
 
 /* ---------- glass + light-up on hover ---------- */
-.card,.mlist,.tile,.stagecard,.hero-card,.mfun{position:relative;background:radial-gradient(520px circle at var(--mx,-999px) var(--my,-999px),rgba(139,104,255,.075),transparent 42%),var(--glass);border:1px solid var(--line);border-radius:var(--radius);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.card,.mlist,.tile,.stagecard,.hero-card,.mfun{position:relative;background:radial-gradient(520px circle at var(--mx,-999px) var(--my,-999px),rgba(139,104,255,.075),transparent 42%),var(--glass);border:1px solid var(--line);border-radius:var(--radius);}
 .card{padding:26px}
 .card::before,.mlist::before,.tile::before,.stagecard::before,.hero-card::before,.mfun::before,.opt::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;pointer-events:none;
   background:radial-gradient(260px circle at var(--mx,-999px) var(--my,-999px),rgba(177,150,255,.95),rgba(167,139,250,.55) 35%,transparent 70%);
@@ -1398,13 +1399,21 @@ const fxOpen = () => !!document.querySelector("#fxRoot .lvlup");
 /* ---------- light that follows the cursor ---------- */
 const GLOW = ".card,.mlist,.tile,.stagecard,.hero-card,.mfun,.opt,.mitem2";
 let lit = [];
-document.addEventListener("pointermove", e => {
-  document.body.classList.add("pointer");
+let glowEv = null;
+function glowFrame(){
+  const e = glowEv; glowEv = null; if (!e) return;
   const els = []; let el = e.target && e.target.closest ? e.target.closest(GLOW) : null;
   while (el){ if (el.matches(".opt") || !el.querySelector(".opt")) els.push(el); el = el.parentElement && el.parentElement.closest(GLOW); }  // question cards stay still: only the option under the cursor glows
+  const rects = els.map(x => x.getBoundingClientRect());          // read everything first...
   lit.forEach(x => { if (!els.includes(x)){ x.style.removeProperty("--mx"); x.style.removeProperty("--my"); } });
-  els.forEach(x => { const r = x.getBoundingClientRect(); x.style.setProperty("--mx", (e.clientX - r.left) + "px"); x.style.setProperty("--my", (e.clientY - r.top) + "px"); });
-  lit = els; CUR.tx = e.clientX; CUR.ty = e.clientY;
+  els.forEach((x, i) => { x.style.setProperty("--mx", (e.clientX - rects[i].left) + "px"); x.style.setProperty("--my", (e.clientY - rects[i].top) + "px"); });   // ...then write
+  lit = els;
+}
+document.addEventListener("pointermove", e => {
+  if (!document.body.classList.contains("pointer")) document.body.classList.add("pointer");
+  CUR.tx = e.clientX; CUR.ty = e.clientY;
+  if (!glowEv) requestAnimationFrame(glowFrame);
+  glowEv = e;
 }, {passive:true});
 document.addEventListener("pointerleave", () => document.body.classList.remove("pointer"));
 const CUR = {x:innerWidth/2, y:innerHeight/3, tx:innerWidth/2, ty:innerHeight/3};
