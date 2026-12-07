@@ -370,7 +370,8 @@ mark.kw{background:linear-gradient(100deg,rgba(139,92,246,.28),rgba(139,104,255,
 .chip{margin-left:auto;padding:5px 12px;border-radius:99px;background:var(--glass-2);border:1px solid var(--line-2);font-size:.76em;font-weight:700;color:var(--muted);white-space:nowrap}
 .qtext{font-size:1.32em;font-weight:700;line-height:1.38;margin:0 0 22px;letter-spacing:-.01em}
 .opt{position:relative;display:flex;align-items:flex-start;gap:14px;width:100%;text-align:left;padding:15px 16px;border-radius:18px;background:radial-gradient(300px circle at var(--mx,-999px) var(--my,-999px),rgba(139,104,255,.12),transparent 50%),rgba(255,255,255,.035);border:1px solid var(--line);margin-bottom:10px;transition:transform .25s var(--ease),border-color .2s,background-color .2s,box-shadow .3s}
-.opt:hover:not(:disabled){transform:translateX(4px);box-shadow:0 8px 28px rgba(0,0,0,.25)}
+.opt:hover:not(:disabled){transform:translateX(4px);background:radial-gradient(300px circle at var(--mx,-999px) var(--my,-999px),rgba(139,104,255,.16),transparent 55%),rgba(139,104,255,.12);border-color:rgba(139,104,255,.55);box-shadow:0 0 0 1px rgba(139,104,255,.18),0 8px 30px rgba(139,104,255,.22)}
+.opt:hover:not(:disabled) > span:last-child{color:#fff}
 .opt .k{width:30px;height:30px;border-radius:10px;border:1px solid var(--line-2);display:grid;place-items:center;font-size:.8em;font-weight:800;color:var(--muted);flex:none;transition:all .25s}
 .opt:hover:not(:disabled) .k{background:var(--grad);color:#fff;border-color:transparent}
 .opt.pick{border-color:rgba(139,104,255,.6);background:rgba(139,104,255,.1)} .opt.pick .k{background:var(--grad);color:#fff;border-color:transparent}
