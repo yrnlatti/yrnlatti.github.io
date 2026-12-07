@@ -1,5 +1,5 @@
-# Management Trainer
+# IE Exam Trainers
 
-Exam trainer for IE BBA Management Tools and Principles.
+Hub of exam trainers. Live: https://yrnlatti.github.io/
 
-Live site: https://yrnlatti.github.io/
+- Management Trainer: https://yrnlatti.github.io/management/
