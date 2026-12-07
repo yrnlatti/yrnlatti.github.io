@@ -1602,7 +1602,7 @@ function homeHTML(){
         <div class="rn rflag ${cp.passed?"passed":""}" data-act="cp" data-block="${b.key}" role="button" tabindex="0"><div class="flag">${icon.flag}</div><div class="nm">${b.name}</div><div class="ss">Review · ${b.n} questions${cp.best!=null?" · best "+cp.best:""}</div></div>
       </div>
       <div class="stagecard"><div><div class="caps">Section ${sel} of ${STAGES.length} · ${sessLabel(st.sessions)}</div><h3>${esc(st.title)}</h3><div class="muted" style="font-size:.88em">${levelPill(sel)} ${rateChip(sel, true)} ${stageSeen(sel)}/${st.questions.length} questions seen</div></div>
-      <div class="acts"><button class="btn ghost" data-act="lesson" data-stage="${sel}">Lesson</button>${canTakeCheck(sel)?`<button class="btn ghost" data-act="seccheck" data-stage="${sel}">👑 Mastery check</button>`:""}<button class="btn" data-act="practice" data-stage="${sel}">Practice →</button></div>
+      <div class="acts"><button class="btn ghost" data-act="lesson" data-stage="${sel}">Lesson</button>${canTakeCheck(sel)?`<button class="btn ghost" data-act="seccheck" data-stage="${sel}">👑 Mastery check</button>`:""}<button class="btn" data-act="practice" data-stage="${sel}">Practice →</button>${resetSecBtn(sel)}</div>
       <div class="lvwrap"><div class="lvnext">${esc(nextStepText(sel))}</div>${checksHTML(sel)}</div></div>
       </div></div>`;
   }).join(`<div class="rsep"></div>`) + `</section>`;
@@ -1766,13 +1766,23 @@ function liveRate(){
   if (P.mode === "stage"){ const sr = secRate(P.stage); h += `<span class="lrl">Section</span><span class="ratechip r-${rateCls(sr.pct)}" title="${sr.c} right out of ${sr.n} answers, all time">${sr.n ? sr.pct+"%" : "–"}</span>`; }
   return h + `</span>`;
 }
+/* reset one section: its answers, success rate, mistakes/revised, level and mastery check (XP, study time and achievements stay) */
+function resetSection(n){
+  secQs(n).forEach(q => { delete S.q[q.id]; delete S.mist[q.id]; delete S.rev[q.id]; });
+  [S.hist, S.secLog, S.secLast, S.readyAt, S.mastered].forEach(o => { if (o) delete o[n]; });
+  delete S.cp["sec"+n]; S.completed = S.completed.filter(x => x !== n);
+  save();
+  if (P && P.mode === "stage" && P.stage === n){ P.sn = 0; P.sr = 0; P.cur = present(pickQuestion(P.pool)); }
+  render(); toast("↺ " + stageOf(n).short + " reset · start fresh");
+}
+const resetSecBtn = (n, cls) => `<button class="btn ghost sm ${cls||""}" data-act="secreset" data-stage="${n}" title="Clear this section's answers, success rate, mistakes and level">↺ Reset section</button>`;
 function quizTop(){
   if (P.mode === "stage"){
     const lt = lastTen(P.stage), segs = []; for (let i=0;i<GOAL_N;i++) segs.push(`<span class="seg ${lt[i]===true?"g":lt[i]===false?"r":""}"></span>`);
     const s = stageOf(P.stage); let top = "";
     if (goalMet(P.stage) && sectionLevel(P.stage) === "practiced"){ const nx = stageOf(P.stage+1);
       top += `<div class="banner"><div>✓ <strong>Practiced.</strong> You got ${lt.filter(x=>x).length} of your last ${GOAL_N}. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
-    top += `<div class="lvline">${levelPill(P.stage) || `<span class="lvpill lv-none">Not started</span>`}<span>${esc(nextStepText(P.stage))}</span>${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Take mastery check</button>`:""}</div>`;
+    top += `<div class="lvline">${levelPill(P.stage) || `<span class="lvpill lv-none">Not started</span>`}<span>${esc(nextStepText(P.stage))}</span>${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Take mastery check</button>`:""}${resetSecBtn(P.stage)}</div>`;
     return top + `<div class="goal"><span>Goal: <strong>${GOAL_K} of your last ${GOAL_N}</strong> correct</span><span class="segs">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
   if (P.mode === "pairs") return `<div class="goal"><span><strong>Confusing pairs</strong> · ${P.right}/${P.n} right this session</span>${streakHTML()}${liveRate()}<span class="right">${P.pool.length} look-alike questions</span></div>`;
@@ -2090,6 +2100,7 @@ function act(el){
     S.page[b.key] = Math.max(0, Math.min(Math.ceil(b.stages.length/per)-1, cur + (+el.dataset.dir))); save(); render(true); }
   else if (a === "lesson"){ S.lastStage = n; go({name:"lesson", stage:n}); }
   else if (a === "practice") startPractice(n);
+  else if (a === "secreset"){ if (el.dataset.confirm === "1") resetSection(n); else { el.dataset.confirm = "1"; el.textContent = "Click again to reset"; el.classList.add("danger"); shakeEl(el); } }
   else if (a === "cp") startCheckpoint(el.dataset.block);
   else if (a === "topics") openTopics(n);
   else if (a === "secmist") go({name:"mistakes", sec:n});
