@@ -935,6 +935,14 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .ach small{margin-top:3px;font-size:.66em}
 .ach .prog{margin-top:5px;height:4px}
 @media (max-width:720px){.achgrid{grid-template-columns:1fr;gap:8px} .ach{padding:10px 12px} .ach .md{width:44px;height:44px;font-size:1.2em}}
+.hc-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:8px;margin-top:12px;max-width:340px}
+.hc-btns .btn{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:0;width:100%;white-space:nowrap;padding-left:14px;padding-right:12px}
+.hc-btns .bi{width:1.2em;text-align:center;flex:none}.hc-btns .ar{margin-left:auto;opacity:.7}
+.wstar{color:#fff;text-shadow:0 0 6px rgba(255,255,255,.85),0 0 14px rgba(190,170,255,.6);letter-spacing:1px;font-weight:700;white-space:nowrap}
+.rung .wstar,.tt2 .wstar,.tn .wstar{color:#fff}
+@media (min-width:901px){.achwrap{grid-template-columns:1fr;align-items:start}
+  .ladder{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+  .ladder .rung{min-height:76px}.ladder .rung:hover{transform:translateY(-2px)}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1002,8 +1010,16 @@ const RANKS = COURSE.ranks || [
   ["Vice President",5400,"🚀","The board knows your name."],
   ["COO",7000,"⚙️","You run the machine."],
   ["CEO",9000,"👑","The company is yours. Ace that exam."],
-  ["Chair of the Board",12000,"🏛️","Legendary. Nothing left to prove."]
+  ["Chair of the Board",12000,"🏛️","The whole board answers to you."],
+  ["Industry Titan",14500,"🦁","Competitors study your moves."],
+  ["Tycoon",17000,"💎","You build empires before breakfast."],
+  ["Global Icon",20000,"🌍","Business schools write cases about you."],
+  ["Visionary",22500,"🔭","You see the market five years early."],
+  ["Legend",25000,"🌟","Legendary. Every 5,000 XP from here earns a white star."]
 ];
+const STAR_FROM = 25000, STAR_STEP = 5000;   // after the last title: one white star per 5,000 XP
+const starCount = xp => xp >= STAR_FROM + STAR_STEP ? Math.floor((xp - STAR_FROM) / STAR_STEP) : 0;
+const starsHTML = n => n > 0 ? ` <span class="wstar" title="${n} white star${n > 1 ? "s" : ""}">${n > 5 ? "★×" + n : "★".repeat(n)}</span>` : "";
 // where a question's concept appears: in the session's slides AND its required reading (core), in one of them, or neither (thin)
 const COV_W = {core:2.2, slides:1, reading:1, thin:0.4}, covW = q => COV_W[q.cov] || 1;
 const COV_LABEL = {core:["Slides + reading","Covered in both the slides and the required reading: very likely on the exam"], slides:["Slides","Covered in the slides"], reading:["Reading","Covered in the required reading (book chapter, case or note)"]};
@@ -1064,11 +1080,14 @@ function pct(a,b){ return b ? Math.round(100*a/b) : 0; }
 function rankInfo(xp){
   let i = 0; while (i+1 < RANKS.length && xp >= RANKS[i+1][1]) i++;
   const cur = RANKS[i], nxt = RANKS[i+1];
-  return {level:i+1, name:cur[0], emoji:cur[2], line:cur[3], from:cur[1], next:nxt, pct: nxt ? (xp-cur[1])/(nxt[1]-cur[1]) : 1, toNext: nxt ? nxt[1]-xp : 0};
+  const stars = starCount(xp), sBase = STAR_FROM + stars * STAR_STEP;
+  return {level:i+1, name:cur[0], emoji:cur[2], line:cur[3], from:cur[1], next:nxt, stars, starHTML: starsHTML(stars),
+    pct: nxt ? (xp-cur[1])/(nxt[1]-cur[1]) : (xp - sBase) / STAR_STEP, toNext: nxt ? nxt[1]-xp : sBase + STAR_STEP - xp};
 }
 function toast(msg){ const d=document.createElement("div"); d.className="toast"; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(), 2200); }
 function addXP(n, why){
-  const before = rankInfo(S.xp).level; S.xp += n;
+  const before = rankInfo(S.xp).level, st0 = starCount(S.xp); S.xp += n;
+  const st1 = starCount(S.xp); if (st1 > st0) setTimeout(() => { toast(`★ White star ${st1} earned · ${S.xp.toLocaleString("en")} XP`); confetti(90); }, 400);
   setTimeout(() => floatXP("+" + n + " XP"), 30);
   if (!levelCheck(before) && why) toast("+" + n + " XP · " + why);
 }
@@ -1529,11 +1548,11 @@ const CUR = {x:innerWidth/2, y:innerHeight/3, tx:innerWidth/2, ty:innerHeight/3}
 let V = {name:"home"}, P = null;
 function header(){
   const r = rankInfo(S.xp);
-  $("#lvl").innerHTML = `<span class="title-chip" id="titleChip" role="button" tabindex="0" title="Titles & achievements"><span class="lvn">${r.level}</span><span class="tn">${r.emoji} ${esc(r.name)}</span></span>`;
+  $("#lvl").innerHTML = `<span class="title-chip" id="titleChip" role="button" tabindex="0" title="Titles & achievements"><span class="lvn">${r.level}</span><span class="tn">${r.emoji} ${esc(r.name)}${r.starHTML}</span></span>`;
   const ac = Object.keys(S.ach||{}).length; $("#achCount").textContent = ac ? ac : "";
   $("#xpfill").style.width = Math.max(3, Math.round(r.pct*100)) + "%";
-  $("#xptext").textContent = r.next ? S.xp + " / " + r.next[1] + " XP" : S.xp + " XP · max rank";
-  $("#toNext").innerHTML = r.next ? "<b>" + r.toNext.toLocaleString("en") + " XP</b> to " + r.next[2] + " " + r.next[0] : "Top title reached 🏛️";
+  $("#xptext").textContent = r.next ? S.xp + " / " + r.next[1] + " XP" : S.xp + " / " + (S.xp + r.toNext) + " XP · next ★";
+  $("#toNext").innerHTML = r.next ? "<b>" + r.toNext.toLocaleString("en") + " XP</b> to " + r.next[2] + " " + r.next[0] : "<b>" + r.toNext.toLocaleString("en") + " XP</b> to your next <span class=\"wstar\">★</span>";
   const m = mistakeCount(), ml = $("#mistakesLink"); ml.textContent = m + (m===1 ? " mistake" : " mistakes");
   if (lastMist !== null && m !== lastMist && !RM){ ml.style.display = "inline-block"; ml.classList.remove("bump"); void ml.offsetWidth; ml.classList.add("bump"); }
   lastMist = m;
@@ -1662,8 +1681,8 @@ function heroHTML(){
       <div class="hero-cta"><button class="btn big" data-act="practice" data-stage="${cs.stage}">${tot ? "Continue" : "Start"} · ${esc(cs.short)} →</button><button class="btn ghost big" data-act="lesson" data-stage="${cs.stage}">Read the lesson</button></div></div>
     <div class="hero-card"><div class="glowball"></div>
       <div class="hc-top"><div class="ring" style="--p:${p}"><div class="in"><b>${r.level}</b><small>Level</small></div></div>
-        <div style="min-width:0"><div class="caps">Your title</div><h3>${r.emoji} ${esc(r.name)}</h3><div class="muted" style="font-size:.88em">${r.next ? `${r.toNext.toLocaleString("en")} XP to ${r.next[2]} ${esc(r.next[0])}` : "Top title reached"}</div>
-        <button class="btn ghost sm" style="margin-top:10px" data-act="ach">See all titles →</button> <button class="btn ghost sm" style="margin-top:10px" data-act="leaderboard">🏆 Leaderboard →</button></div></div>
+        <div style="min-width:0"><div class="caps">Your title</div><h3>${r.emoji} ${esc(r.name)}${r.starHTML}</h3><div class="muted" style="font-size:.88em">${r.next ? `${r.toNext.toLocaleString("en")} XP to ${r.next[2]} ${esc(r.next[0])}` : `${r.toNext.toLocaleString("en")} XP to your next <span class="wstar">★</span>`}</div>
+        <div class="hc-btns"><button class="btn ghost sm" data-act="ach"><span class="bi">🎖️</span>All titles<span class="ar">→</span></button><button class="btn ghost sm" data-act="leaderboard"><span class="bi">🏆</span>Leaderboard<span class="ar">→</span></button></div></div></div>
       <div class="hc-mini">
         <div class="mini"><span class="e">🔥</span><b>${S.streak}</b><span>streak</span></div>
         <div class="mini"><span class="e">🏅</span><b>${S.best || 0}</b><span>longest streak</span></div>
@@ -1698,7 +1717,7 @@ function planCardHTML(){
 /* leaderboard on the home page: top 5 by XP (+ your own row if you're further down); refreshes at most once a minute */
 function lbRowHTML(r, i, me){
   const rk = rankInfo(r.xp || 0), pos = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1;
-  return `<div class="lbrow ${r.uid === me ? "me" : ""}"><span class="pos">${pos}</span><span class="nm">${esc(r.name || "Student")}${r.uid === me ? ` <span class="youtag">you</span>` : ""}<span class="tt2">${rk.emoji} ${esc(rk.name)}</span></span><span class="tt hide-sm">${rk.emoji} ${esc(rk.name)}</span><span class="num xp">${(r.xp || 0).toLocaleString("en")}</span><span class="num">🔥 ${r.best || 0}</span></div>`;
+  return `<div class="lbrow ${r.uid === me ? "me" : ""}"><span class="pos">${pos}</span><span class="nm">${esc(r.name || "Student")}${r.uid === me ? ` <span class="youtag">you</span>` : ""}<span class="tt2">${rk.emoji} ${esc(rk.name)}${rk.starHTML}</span></span><span class="tt hide-sm">${rk.emoji} ${esc(rk.name)}</span><span class="num xp">${(r.xp || 0).toLocaleString("en")}</span><span class="num">🔥 ${r.best || 0}</span></div>`;
 }
 function lbCardHTML(){
   if (typeof CLOUD === "undefined" || !CLOUD.on) return "";
@@ -2141,11 +2160,12 @@ function mistakesHTML(){
 function achHTML(){
   const r = rankInfo(S.xp), got = Object.keys(S.ach||{}).length;
   const ladder = RANKS.map((t,i) => { const on = S.xp >= t[1], cur = i+1 === r.level;
-    return `<div class="rung ${on?"on":""} ${cur?"cur":""}"><span class="lvn">${i+1}</span><span class="e">${t[2]}</span><div><b>${esc(t[0])}${cur?` <span class="pill p" style="margin-left:6px">You</span>`:""}</b><span>${on?esc(t[3]):"Locked"}</span></div><span class="xpv">${t[1].toLocaleString("en")} XP</span></div>`; }).join("");
+    return `<div class="rung ${on?"on":""} ${cur?"cur":""}"><span class="lvn">${i+1}</span><span class="e">${t[2]}</span><div><b>${esc(t[0])}${cur?` <span class="pill p" style="margin-left:6px">You</span>`:""}</b><span>${on?esc(t[3]):"Locked"}</span></div><span class="xpv">${t[1].toLocaleString("en")} XP</span></div>`; }).join("")
+    + `<div class="rung ${r.stars ? "on" : ""}"><span class="lvn">★</span><span class="e"><span class="wstar" style="font-size:1.1em">★</span></span><div><b>White stars${r.stars ? ` <span class="pill p" style="margin-left:6px">${r.stars} earned</span>` : ""}</b><span>After Legend, every 5,000 XP adds a white star next to your title.</span></div><span class="xpv">${(STAR_FROM + STAR_STEP).toLocaleString("en")}+ XP</span></div>`;
   const cards = ACH.map(a => { const on = !!(S.ach||{})[a.id], [v, need] = a.p(), pr = Math.min(1, v/need);
     return `<div class="ach ${on?"on":""}"><div class="md">${a.e}</div><b>${esc(a.n)}</b><span>${esc(a.d)}</span>${on?`<small>Unlocked ${new Date(S.ach[a.id]).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</small>`:`<div class="prog"><i style="width:${Math.round(pr*100)}%"></i></div><small>${Math.min(v,need).toLocaleString("en")} / ${need.toLocaleString("en")}</small>`}</div>`; }).join("");
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Titles & achievements</div></div>
-    <div><h1 class="lt" style="margin-bottom:4px">${r.emoji} You are <span class="gt">${esc(r.name)}</span></h1><div class="muted">${S.xp.toLocaleString("en")} XP · ${got}/${ACH.length} achievements · right answers give 10 XP (15 on a 5+ streak), sections 50, passed exams 100, achievements 25.</div></div>
+    <div><h1 class="lt" style="margin-bottom:4px">${r.emoji} You are <span class="gt">${esc(r.name)}</span>${r.starHTML}</h1><div class="muted">${S.xp.toLocaleString("en")} XP · ${got}/${ACH.length} achievements · right answers give 10 XP (15 on a 5+ streak), sections 50, passed exams 100, achievements 25.</div></div>
     <div class="achwrap">
       <section class="card"><div class="chead"><h3>Titles</h3><span class="muted" style="font-size:.85em">Level ${r.level} of ${RANKS.length}</span></div><div class="ladder">${ladder}</div></section>
       <section class="card"><div class="chead"><h3>Achievements</h3><span class="muted" style="font-size:.85em">${got} unlocked</span></div><div class="achgrid">${cards}</div></section>
