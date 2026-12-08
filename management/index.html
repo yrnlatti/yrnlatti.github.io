@@ -2048,7 +2048,7 @@ function guessed(){
 }
 /* auto-advance (Settings): after a correct answer go on by itself; wrong answers wait so the explanation can be read */
 let AUTO_T = null;
-const AUTO_MS = {right:1600, pick:450};
+const AUTO_MS = {right:800, pick:300};
 function cancelAuto(){ clearTimeout(AUTO_T); AUTO_T = null; document.querySelectorAll(".btn.autofill").forEach(b => b.classList.remove("autofill")); }
 function scheduleAuto(ms){
   cancelAuto(); if (!S.settings.autoNext || !P) return;
