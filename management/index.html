@@ -933,6 +933,12 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
   .ladder .rung{min-height:76px}.ladder .rung:hover{transform:translateY(-2px)}}
 .achgrid{grid-auto-rows:1fr}
 @media (min-width:1100px){.achgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.ratebar.slim{justify-content:flex-start}.ratebar.slim .rb-side{align-items:flex-start}.ratebar.slim .rb-side>div{justify-content:flex-start}
+.hc-rate{margin-left:auto;display:flex;flex-direction:column;align-items:center;gap:6px;flex:none;text-align:center}
+.hc-rate .rb-ring{position:relative}
+.hc-rate span{font-size:.68em;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-weight:700;line-height:1.25}
+.rhead .brate{align-self:center;font-size:.8em}
+@media (max-width:720px){.hc-rate .rb-ring{width:54px;height:54px}.hc-rate .rb-ring b{width:44px;height:44px;font-size:.9em}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1241,14 +1247,16 @@ function rateChip(n, long){
   if (!r.n) return `<span class="ratechip r-none">${long ? "No answers yet" : "–"}</span>`;
   return `<span class="ratechip r-${rateCls(r.pct)}" title="${r.c} right out of ${r.n} answers">${r.pct}%${long ? ` success · ${r.n} answer${r.n===1?"":"s"}` : ""}</span>`;
 }
+function blockRateChip(b){
+  const r = rateOf(b.stages.reduce((a, n) => a.concat(secQs(n)), []));
+  return r.n ? `<span class="ratechip r-${rateCls(r.pct)} brate" title="${r.c} right out of ${r.n} answers in ${esc(b.name)}">${r.pct}% success</span>` : `<span class="ratechip r-none brate">No answers yet</span>`;
+}
 function rateBarHTML(){
   const all = allRate();
   const ranked = STAGES.filter(s => s.stage !== 7).map(s => ({s, r: secRate(s.stage)})).filter(x => x.r.n >= RATE_MIN).sort((a,b) => a.r.pct - b.r.pct);
   const weak = ranked.filter(x => x.r.pct < 75).slice(0, 3), strong = ranked.slice().reverse().filter(x => x.r.pct >= 85).slice(0, 2);
   const chip = x => `<a href="#" class="ratechip r-${rateCls(x.r.pct)}" data-act="practice" data-stage="${x.s.stage}" title="Practice ${esc(x.s.title)}">${esc(x.s.short)} ${x.r.pct}%</a>`;
-  return `<div class="ratebar">
-    <div class="rb-main"><div class="rb-ring r-${rateCls(all.pct)}" style="--p:${all.pct||0}"><b>${all.n ? all.pct + "%" : "–"}</b></div>
-      <div><div class="caps">Overall success rate</div><div class="rb-sub">${all.n ? `${all.c.toLocaleString("en")} right out of ${all.n.toLocaleString("en")} answers` : "Answer a few questions to see your success rate"}</div></div></div>
+  return `<div class="ratebar slim">
     <div class="rb-side">${weak.length ? `<div><span class="faint">Practice more:</span> ${weak.map(chip).join(" ")}</div>` : ranked.length ? `<div class="faint">No weak sections right now 💪</div>` : `<div class="faint">Sections get ranked after ${RATE_MIN} answers each.</div>`}
       ${strong.length ? `<div><span class="faint">Strongest:</span> ${strong.map(chip).join(" ")}</div>` : ""}</div>
   </div>`;
@@ -1660,6 +1668,10 @@ function continueStage(){
   if (S.lastStage && stageOf(S.lastStage)) return S.lastStage;
   const open = STAGES.find(s => !S.completed.includes(s.stage)); return open ? open.stage : 1;
 }
+function heroRateHTML(){
+  const all = allRate();
+  return `<div class="hc-rate" title="${all.n ? `${all.c.toLocaleString("en")} right out of ${all.n.toLocaleString("en")} answers` : "No answers yet"}"><div class="rb-ring r-${rateCls(all.pct)}" style="--p:${all.pct||0}"><b>${all.n ? all.pct + "%" : "–"}</b></div><span>Overall<br>success</span></div>`;
+}
 function heroHTML(){
   const r = rankInfo(S.xp), cs = stageOf(continueStage()), tot = answeredTotal();
   let right = 0; Object.values(S.q).forEach(x => right += x.c);
@@ -1672,11 +1684,11 @@ function heroHTML(){
     <div class="hero-card"><div class="glowball"></div>
       <div class="hc-top"><div class="ring" style="--p:${p}"><div class="in"><b>${r.level}</b><small>Level</small></div></div>
         <div style="min-width:0"><div class="caps">Your title</div><h3>${r.emoji} ${esc(r.name)}${r.starHTML}</h3><div class="muted" style="font-size:.88em">${r.next ? `${r.toNext.toLocaleString("en")} XP to ${r.next[2]} ${esc(r.next[0])}` : `${r.toNext.toLocaleString("en")} XP to your next <span class="wstar">★</span>`}</div>
-        <div class="hc-btns"><button class="btn ghost sm" data-act="ach"><span class="bi">🎖️</span>All titles<span class="ar">→</span></button><button class="btn ghost sm" data-act="leaderboard"><span class="bi">🏆</span>Leaderboard<span class="ar">→</span></button></div></div></div>
+        <div class="hc-btns"><button class="btn ghost sm" data-act="ach"><span class="bi">🎖️</span>All titles<span class="ar">→</span></button><button class="btn ghost sm" data-act="leaderboard"><span class="bi">🏆</span>Leaderboard<span class="ar">→</span></button></div></div>${heroRateHTML()}</div>
       <div class="hc-mini">
         <div class="mini"><span class="e">🔥</span><b>${S.streak}</b><span>streak</span></div>
         <div class="mini"><span class="e">🏅</span><b>${S.best || 0}</b><span>longest streak</span></div>
-        <div class="mini"><span class="e">🎯</span><b>${tot ? pct(right, tot) + "%" : "—"}</b><span>success</span></div>
+        <div class="mini"><span class="e">✍️</span><b>${tot.toLocaleString("en")}</b><span>answers</span></div>
         <div class="mini"><span class="e">🏆</span><b>${achGot()}</b><span>badges</span></div>
         <div class="mini"><span class="e">✅</span><b>${S.completed.length}/${STAGES.length}</b><span>sections</span></div>
       </div></div>
@@ -1758,7 +1770,7 @@ function homeHTML(){
         <div class="dot">${done?LV_ICON[lv]:n}</div><div class="nm">${esc(s.short)}</div>${n===sel?`<div class="here">You are here</div>`:""}<div class="ss">${sessLabel(s.sessions)}</div>${rateChip(n)}</div>`; };
     const fold = S.fold[b.key];
     return `<div class="rblock ${fold?"folded":""}">
-      <div class="rhead" data-act="fold" data-block="${b.key}" role="button" tabindex="0"><h2>${b.name}</h2><span class="sub">${b.sub}</span><span class="rdone" title="${dn} practiced · ${rdy} ready or better">${rdy}/${b.stages.length} ready</span><span class="chev2">⌄</span></div>
+      <div class="rhead" data-act="fold" data-block="${b.key}" role="button" tabindex="0"><h2>${b.name}</h2><span class="sub">${b.sub}</span>${blockRateChip(b)}<span class="rdone" title="${dn} practiced · ${rdy} ready or better">${rdy}/${b.stages.length} ready</span><span class="chev2">⌄</span></div>
       <div class="rbody">
       <div class="rtrack ${pages > 1 ? "paged" : "dense"}">
         ${pages > 1 ? `<button class="rarrow" data-act="page" data-block="${b.key}" data-dir="-1" ${pg===0?"disabled":""} aria-label="Previous sections">‹</button>` : ""}
