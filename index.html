@@ -68,7 +68,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 // progress on this device: each trainer saves under its own storage key on this same domain
 function progress(key){
   try { const S = JSON.parse(localStorage.getItem(key) || "null"); if (!S) return null;
-    let c = 0, w = 0, seen = 0; Object.values(S.q || {}).forEach(r => { c += r.c || 0; w += r.w || 0; seen++; });
+    let c = 0, w = 0, seen = 0; Object.entries(S.q || {}).forEach(([id, r]) => { const L = S.rev && S.rev[id] && S.rev[id].learned; c += (r.c || 0) + (L ? r.w || 0 : 0); w += L ? 0 : r.w || 0; seen++; });   // fixed-to-Learned mistakes count as right, like in the trainers
     return {xp: S.xp || 0, seen, n: c + w, pct: c + w ? Math.round(100 * c / (c + w)) : null};
   } catch(e){ return null; }
 }
