@@ -1202,7 +1202,7 @@ function topicStats(n){
     t.status = a < LV.topicMin ? "new" : t.c / a < LV.topicAcc ? "weak" : "ok"; return t; })
     .sort((x, y) => ({weak:0, new:1, ok:2}[x.status] - {weak:0, new:1, ok:2}[y.status]) || (x.pct ?? 101) - (y.pct ?? 101));
 }
-const MODE_NAME = {stage:"Section practice", review:"Mistakes / Revised review", today:"Today's session", fast:"Fast review", mixed:"Mixed test", mock:"Past exam", cp:"Block review", seccheck:"Mastery check", topic:"Topic practice", pairs:"Confusing pairs"};
+const MODE_NAME = {stage:"Section practice", review:"Mistakes / Revised review", today:"Today's session", fast:"Quick exam", mixed:"Mixed test", mock:"Past exam", cp:"Block review", seccheck:"Mastery check", topic:"Topic practice", pairs:"Confusing pairs"};
 function openLast20(n){
   const st = stageOf(n), rows = last20(n).reverse().map(x => ({ok:x.ok, e:x}));
   const right = rows.filter(r => r.ok).length;
@@ -1765,7 +1765,7 @@ function homeHTML(){
     </div></div>
   <div class="menus">
     <div class="menu"><h2 class="sec">Practice</h2><div class="mlist">
-      ${menuItem("fast", icon.bolt, "Fast review", "25 questions from every section, corrected at once")}
+      ${menuItem("fast", icon.bolt, "Quick exam", "20 questions from every topic · mistakes here don't count; review them at the end")}
       ${menuItem("mistakes", icon.redo, "Mistakes", "Sorted by section. Get one right and it moves to Revised", m ? ` <span class="cnt">${m}</span>` : "")}
       ${menuItem("revised", icon.check, "Revised mistakes", "Questions you once missed, then nailed: keep them sharp", revisedCount() ? ` <span class="cnt soft">${revisedCount()}</span>` : "", 'data-tab="rev"')}
       ${menuItem("pairs", icon.pairs, "Confusing pairs", `Only look-alike concepts and traps · ${pairs} questions`)}
@@ -1911,7 +1911,19 @@ function startList(mode, list, opts){
   P = Object.assign({mode, list, i:0, answers:[], picks:[], orders:list.map(()=>S.settings.shuffle?shuffle([0,1,2,3]):[0,1,2,3])}, opts);
   P.cur = {q:list[0], order:P.orders[0], picked:null}; go({name:"quiz"});
 }
-const startFast = () => startList("fast", weightedSample(ALLQ, 25, covW), {title:"Fast review", feedback:true});
+/* Quick exam: 20 questions spread over every section and as many different topics as possible.
+   Practice only: answers are NOT saved (no mistakes, no section %, no levels); you review them at the end. */
+const QUICK_N = 20;
+function buildQuick(){
+  const secs = shuffle(STAGES.filter(s => !(typeof EXCL_STAGE !== "undefined" && EXCL_STAGE.has(s.stage)) && s.questions.length).map(s => {
+    const T = {}; s.questions.forEach(q => (T[q.topic] = T[q.topic] || []).push(q)); return shuffle(Object.values(T)); }));
+  const out = []; let round = 0;
+  while (out.length < QUICK_N && secs.some(t => t.length)){
+    secs.forEach(t => { if (out.length >= QUICK_N || !t.length) return; const pool = t.shift(); out.push(weightedSample(pool, 1, covW)[0]); });
+    if (++round > 50) break; }
+  return shuffle(out.filter(Boolean));
+}
+const startFast = () => startList("fast", buildQuick(), {title:"Quick exam", feedback:false, practiceOnly:true});
 function startReview(tab, stage){
   const src = tab === "rev" ? S.rev : S.mist;
   let ids = Object.keys(src).filter(id => QBY[id] && (!stage || QBY[id].stage === stage));
@@ -2101,7 +2113,8 @@ function prev(){ cancelAuto();
 function finishList(timeUp){
   const lvl0 = rankInfo(S.xp).level;
   if (!P.feedback){
-    P.list.forEach((q,i) => { const ok = P.picks[i] === q.answer; P.answers[i] = ok; if (P.picks[i] != null){ record(q, ok); if (ok) S.xp += 10; } });
+    P.list.forEach((q,i) => { const ok = P.picks[i] === q.answer; P.answers[i] = ok; if (P.picks[i] != null && !P.practiceOnly){ record(q, ok); if (ok) S.xp += 10; } });
+    if (P.practiceOnly) S.xp += 5 * P.answers.filter(x => x).length;   // quick exam: a little XP, nothing else saved
   }
   P.score = P.answers.filter(x=>x).length; P.timeUp = !!timeUp; P.endAt = null;
   if (!P.feedback) [...new Set(P.list.map(q => q.stage))].forEach(st => { if (updateReady(st)) addXP(75, "Section ready"); });
