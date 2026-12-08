@@ -958,6 +958,8 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .wst{color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol","Apple Symbols",sans-serif;line-height:1;text-shadow:0 0 6px rgba(255,255,255,.7)}
 .logostar{color:#fff;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol","Apple Symbols",sans-serif;text-shadow:0 1px 4px rgba(30,20,90,.35)}
 .seg3 .spd{line-height:1.15;white-space:nowrap}.seg3 .spd small{display:block;font-size:.78em;opacity:.75;font-weight:600}
+.tiles{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:860px){ .tiles{grid-template-columns:1fr 1fr} .tiles .tile:last-child{grid-column:1 / -1} }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2233,6 +2235,7 @@ function statsHTML(){
     <div class="tiles">
       <div class="tile"><div class="k">Today</div><div class="v">${fmtMin(dayTotal(today))}</div><div class="s">${new Date().toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}</div></div>
       <div class="tile"><div class="k">This week</div><div class="v">${fmtMin(weekSec)}</div><div class="s">${wkR+wkW} answers · ${pct(wkR,wkR+wkW)}% right</div></div>
+      <div class="tile"><div class="k">Total study time</div><div class="v">${fmtMin(Object.keys(S.time).reduce((t, k) => t + dayTotal(k), 0))}</div><div class="s">${(n => `${n} day${n === 1 ? "" : "s"} studied`)(Object.keys(S.time).filter(k => dayTotal(k) > 0).length)}</div></div>
       <div class="tile"><div class="k">Accuracy</div><div class="v" style="color:${acc>=80?"var(--green)":acc>=60?"var(--accent-2)":total?"var(--red)":"var(--text)"}">${total?acc+"%":"—"}</div><div class="s">all time</div></div>
       <div class="tile"><div class="k">Answered</div><div class="v">${total}</div><div class="s"><span style="color:var(--green)">${right} right</span> · <span style="color:var(--red)">${wrong} wrong</span></div></div>
     </div>
