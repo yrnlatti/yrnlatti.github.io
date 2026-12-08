@@ -1202,7 +1202,7 @@ function checksHTML(n){
 function topicStats(n){
   const T = {};
   stageOf(n).questions.forEach(q => { const t = T[q.topic] = T[q.topic] || {name:q.topic, qs:[], seen:0, c:0, w:0, now:0}; t.qs.push(q);
-    const r = S.q[q.id]; if (r && r.s){ t.seen++; t.c += r.c; t.w += r.w; if (r.st > 0) t.now++; } });
+    const r = S.q[q.id]; if (r && r.s){ const x = qcw(q.id); t.seen++; t.c += x.c; t.w += x.w; if (r.st > 0) t.now++; } });
   // judged on ALL your answers in the topic (right ÷ all answers), so one slip doesn't flip a topic to weak
   return Object.values(T).map(t => { const a = t.c + t.w; t.answers = a; t.pct = a ? Math.round(100 * t.c / a) : null;
     t.status = a < LV.topicMin ? "new" : t.c / a < LV.topicAcc ? "weak" : "ok"; return t; })
@@ -1258,7 +1258,9 @@ function readyCelebrate(n){
   setTimeout(() => toast("★ " + stageOf(n).short + " is exam-Ready · mastery check unlocks tomorrow"), 400);
 }
 /* success rate = share of answers that were right (guesses count as wrong); per section and overall */
-function rateOf(qs){ let c = 0, w = 0; qs.forEach(q => { const r = S.q[q.id]; if (r){ c += r.c; w += r.w; } }); const n = c + w; return {c, n, pct: n ? Math.round(100 * c / n) : null}; }
+/* a mistake you fixed all the way to Learned counts as right everywhere (section %, topics, overall, stats) */
+function qcw(id){ const r = S.q[id]; if (!r) return {c:0, w:0}; return S.rev[id] && S.rev[id].learned ? {c:r.c + r.w, w:0} : {c:r.c, w:r.w}; }
+function rateOf(qs){ let c = 0, w = 0; qs.forEach(q => { const r = S.q[q.id]; if (r){ const x = qcw(q.id); c += x.c; w += x.w; } }); const n = c + w; return {c, n, pct: n ? Math.round(100 * c / n) : null}; }
 const secQs = n => stageOf(n).questions.concat(MOCK.filter(q => q.stage === n));
 const secRate = n => rateOf(secQs(n));
 const allRate = () => rateOf(ALLQ.concat(MOCK));
@@ -1695,7 +1697,7 @@ function heroRateHTML(){
 }
 function heroHTML(){
   const r = rankInfo(S.xp), cs = stageOf(continueStage()), tot = answeredTotal();
-  let right = 0; Object.values(S.q).forEach(x => right += x.c);
+  let right = 0; Object.keys(S.q).forEach(id => right += qcw(id).c);
   const p = Math.round(r.pct*100);
   return `<section class="hero">
     <div><span class="pillbadge"><span class="spark">✦</span>Marketing Fundamentals · ${ALLQ.length.toLocaleString("en")} questions</span>
@@ -2202,7 +2204,7 @@ function achHTML(){
 function statsHTML(){
   const ws = weekStart(), today = dkey(), wkKeys = [...Array(7)].map((_,i)=>dkey(addDays(ws,i)));
   const weekSec = wkKeys.reduce((a,k)=>a+dayTotal(k),0);
-  let right = 0, wrong = 0; Object.values(S.q).forEach(r => { right += r.c; wrong += r.w; });
+  let right = 0, wrong = 0; Object.keys(S.q).forEach(id => { const x = qcw(id); right += x.c; wrong += x.w; });
   const total = right + wrong, acc = pct(right,total);
   let wkR = 0, wkW = 0; wkKeys.forEach(k => { const d = S.days[k]; if (d){ wkR += d.r; wkW += d.w; } });
   const allDays = Object.keys(S.time).filter(k => dayTotal(k) > 0).length;
@@ -2221,7 +2223,7 @@ function statsHTML(){
     return `<div class="brow"><span class="nm"><span class="sw" style="background:${stageColor(n)}"></span>${esc(name)}</span><span class="tr"><i style="width:${Math.round(100*v/stMax)}%;background:${stageColor(n)}"></i></span><span class="vv">${fmtMin(v)}</span></div>`; }).join("") : `<p class="muted">No study time this week yet.</p>`;
   // accuracy by stage + weakest topic
   const accRows = STAGES.map(s => { let c = 0, w = 0; const topics = {};
-    [...s.questions, ...MOCK.filter(q=>q.stage===s.stage)].forEach(q => { const r = S.q[q.id]; if (!r) return; c += r.c; w += r.w; const t = topics[q.topic] = topics[q.topic] || {c:0,w:0}; t.c += r.c; t.w += r.w; });
+    [...s.questions, ...MOCK.filter(q=>q.stage===s.stage)].forEach(q => { const r = S.q[q.id]; if (!r) return; const x = qcw(q.id); c += x.c; w += x.w; const t = topics[q.topic] = topics[q.topic] || {c:0,w:0}; t.c += x.c; t.w += x.w; });
     let weak = null; Object.entries(topics).forEach(([t,v]) => { const n = v.c+v.w; if (n < 2) return; const a = v.c/n; if (!weak || a < weak.a) weak = {t, a}; });
     return {s, c, w, n:c+w, weak}; });
   const accHTML = accRows.map(r => `<div class="brow"><span class="nm"><span class="sw" style="background:${stageColor(r.s.stage)}"></span>${esc(r.s.short)}</span><span class="tr"><i style="width:${r.n?pct(r.c,r.n):0}%;background:${r.n?(pct(r.c,r.n)>=80?"var(--green)":pct(r.c,r.n)>=60?"var(--accent)":"var(--red)"):"transparent"}"></i></span><span class="vv">${r.n?pct(r.c,r.n)+"% · "+r.c+"/"+r.n:"—"}</span>${r.weak&&r.weak.a<1?`<span class="wk">Weakest topic: ${esc(r.weak.t)} (${Math.round(r.weak.a*100)}% right)</span>`:""}</div>`).join("");
