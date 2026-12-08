@@ -1767,7 +1767,7 @@ function openLbProfile(uid){
   const succ = r.succ == null || r.succ < 0 ? null : r.succ, me = CLOUD.user && CLOUD.user.uid === uid;
   $("#modalRoot").innerHTML = `<div class="modal" data-act="closeModal"><div class="hero-card lbprof" onclick="event.stopPropagation()" role="dialog" aria-label="${esc(r.name || "Student")}'s profile">
     <div class="glowball"></div>
-    <div class="lbprof-top"><div class="caps">${esc(r.name || "Student")}${me ? " · you" : ""}</div><button class="round" data-act="closeModal" aria-label="Close" onclick="closeModal()">✕</button></div>
+    <div class="lbprof-top"><div class="caps">${esc(r.name || "Student")}${me ? " · you" : ""}</div><button class="round" data-act="closeModal" aria-label="Close">✕</button></div>
     <div class="hc-top"><div class="ring" style="--p:${p}"><div class="in"><b>${rk.level}</b><small>Level</small></div></div>
       <div style="min-width:0"><div class="caps">Title</div><h3>${rk.emoji} ${esc(rk.name)}${rk.starHTML}</h3><div class="muted" style="font-size:.88em">${num(r.xp)} XP${rk.next ? ` · ${rk.toNext.toLocaleString("en")} XP to ${rk.next[2]} ${esc(rk.next[0])}` : ""}</div></div>
       <div class="hc-rate"><div class="rb-ring r-${rateCls(succ)}" style="--p:${succ || 0}"><b>${succ == null ? "–" : succ + "%"}</b></div><span>Overall<br>success</span></div></div>
@@ -1778,6 +1778,7 @@ function openLbProfile(uid){
       <div class="mini"><span class="e">🏆</span><b>${num(r.badges)}</b><span>badges</span></div>
       <div class="mini"><span class="e">✅</span><b>${r.secs == null ? "—" : r.secs + "/" + (r.secN || STAGES.length)}</b><span>sections</span></div>
     </div>${r.ans == null ? `<div class="faint" style="font-size:.8em;margin-top:10px">Some stats appear after ${esc(r.name || "this player")} opens the trainer again.</div>` : ""}</div></div>`;
+  bindModal();
 }
 function lbCardHTML(){
   if (typeof CLOUD === "undefined" || !CLOUD.on) return "";
