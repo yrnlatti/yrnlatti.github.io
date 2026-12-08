@@ -1935,7 +1935,7 @@ function buildToday(){
   const mist = Object.keys(S.mist).filter(ok).sort((a,b) => (S.mist[a].t||0) - (S.mist[b].t||0)).slice(0, 12);
   const pick = new Set(), list = [];
   [...due, ...mist].forEach(id => { if (!pick.has(id)){ pick.add(id); list.push(QBY[id]); } });
-  const acc = {}; ALLQ.forEach(q => { const r = S.q[q.id]; if (!r) return; const a = acc[q.session] = acc[q.session] || [0,0]; a[0] += r.c; a[1] += r.c + r.w; });
+  const acc = {}; ALLQ.forEach(q => { const r = S.q[q.id]; if (!r) return; const x = qcw(q.id), a = acc[q.session] = acc[q.session] || [0,0]; a[0] += x.c; a[1] += x.c + x.w; });
   const lvl = {}; STAGES.forEach(s => { lvl[s.stage] = sectionLevel(s.stage); });
   const lvMul = {review:2, mastered:0.6, ready:0.8};
   const weak = q => { const a = acc[q.session]; const p = a && a[1] ? a[0]/a[1] : 0.5; return (1 + 2*(1 - p)) * (lvMul[lvl[q.stage]] || 1) * covW(q); };
