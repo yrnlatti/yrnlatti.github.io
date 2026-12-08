@@ -1935,7 +1935,7 @@ function startReview(tab, stage){
   const nm = stage ? " · " + stageOf(stage).short : "";
   startList("review", ids.map(id => QBY[id]), {title:(tab === "rev" ? "Revised mistakes" : "Mistakes review") + nm, feedback:true, tab:tab || "open"});
 }
-function startCheckpoint(key){ const b = BLOCKS.find(x=>x.key===key); startList("cp", weightedSample(b.stages.flatMap(n => stageOf(n).questions), b.n), {title:b.name+" review", feedback:true, block:key}); }
+function startCheckpoint(key){ const b = BLOCKS.find(x=>x.key===key); startList("cp", weightedSample(b.stages.flatMap(n => stageOf(n).questions), b.n), {title:b.name+" review", feedback:false, block:key}); }
 const startMock = (n = 1) => startList("mock", PAPER(n).slice(), {title: n === 2 ? "Midterm 2026 · real exam" : "Past midterm practice", feedback:false, key: n === 2 ? "mock2" : "mock", paper:n});
 function buildMixed(){
   const bySess = {}; ALLQ.forEach(q => { if (q.session === 13 || !q.session) return; (bySess[q.session] = bySess[q.session] || []).push(q); });
