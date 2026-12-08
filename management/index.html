@@ -1082,7 +1082,7 @@ function sectionChecks(n){
     if (r){ seen++; t.tries += r.s; t.c += r.c; t.w += r.w; } });
   const tNames = Object.keys(topics), thin = tNames.filter(k => topics[k].tries < LV.topicTries);
   const log = lastTen(n), right = log.filter(x => x).length;
-  const weak = tNames.filter(k => { const t = topics[k], a = t.c + t.w; return a >= LV.topicMin && t.c / a < LV.topicAcc; });
+  const weak = topicStats(n).filter(t => t.status === "weak").map(t => t.name);   // same rule as the Topics panel
   const mist = Object.keys(S.mist).filter(id => QBY[id] && QBY[id].stage === n).length;
   const revising = Object.keys(S.rev).filter(id => QBY[id] && QBY[id].stage === n && !S.rev[id].learned).length;
   const needSeen = Math.ceil(LV.cover * qs.length);
@@ -1136,10 +1136,12 @@ function checksHTML(n){
 }
 function topicStats(n){
   const T = {};
-  stageOf(n).questions.forEach(q => { const t = T[q.topic] = T[q.topic] || {name:q.topic, qs:[], seen:0, c:0, w:0}; t.qs.push(q);
-    const r = S.q[q.id]; if (r){ t.seen++; t.c += r.c; t.w += r.w; } });
-  return Object.values(T).map(t => { const a = t.c + t.w; t.answers = a; t.pct = a ? Math.round(100 * t.c / a) : null;
-    t.status = a < LV.topicMin ? "new" : t.c / a < LV.topicAcc ? "weak" : "ok"; return t; })
+  stageOf(n).questions.forEach(q => { const t = T[q.topic] = T[q.topic] || {name:q.topic, qs:[], seen:0, c:0, w:0, now:0}; t.qs.push(q);
+    const r = S.q[q.id]; if (r && r.s){ t.seen++; t.c += r.c; t.w += r.w; if (r.st > 0) t.now++; } });
+  // judged on your LATEST answer to each question (st > 0 = last answer right; "I guessed" resets it), so a topic
+  // you practise back up turns green; old misses that you have since fixed no longer count against it
+  return Object.values(T).map(t => { const a = t.c + t.w; t.answers = a; t.pct = t.seen ? Math.round(100 * t.now / t.seen) : null;
+    t.status = a < LV.topicMin ? "new" : t.now / t.seen < LV.topicAcc ? "weak" : "ok"; return t; })
     .sort((x, y) => ({weak:0, new:1, ok:2}[x.status] - {weak:0, new:1, ok:2}[y.status]) || (x.pct ?? 101) - (y.pct ?? 101));
 }
 const MODE_NAME = {stage:"Section practice", review:"Mistakes / Revised review", today:"Today's session", fast:"Fast review", mixed:"Mixed test", mock:"Past exam", cp:"Block review", seccheck:"Mastery check", topic:"Topic practice", pairs:"Confusing pairs"};
@@ -1159,11 +1161,11 @@ function openTopics(n){
   const lbl = {weak:"Weak", new:"Not enough answers", ok:"OK"};
   $("#modalRoot").innerHTML = `<div class="modal" data-act="closeModal"><div class="card topics" onclick="event.stopPropagation()" role="dialog" aria-label="Topics">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:1.2em">Topics in ${esc(st.short)}</h2><button class="round" data-act="closeModal" aria-label="Close">✕</button></div>
-    <p class="muted" style="margin:8px 0 14px;font-size:.9em">A topic is <b style="color:var(--red)">weak</b> below ${Math.round(LV.topicAcc*100)}% once you've answered it at least ${LV.topicMin} times. Practice it until it's green.</p>
+    <p class="muted" style="margin:8px 0 14px;font-size:.9em">A topic is <b style="color:var(--red)">weak</b> when fewer than ${Math.round(LV.topicAcc*100)}% of its questions were right the last time you answered them (after at least ${LV.topicMin} answers). Practice it: every question you get right counts straight away, and it turns green.</p>
     ${weak.length ? `<button class="btn" style="width:100%;justify-content:center;margin-bottom:12px" data-act="topicPractice" data-stage="${n}" data-topic="__weak">Practice all ${weak.length} weak topic${weak.length===1?"":"s"} →</button>` : `<div class="tp-allok">✓ No weak topics in this section</div>`}
     <div class="tplist">${ts.map(t => `<div class="tprow st-${t.status}">
       <span class="tpdot"></span>
-      <div class="tpmain"><b>${esc(t.name)}</b><span>${t.pct == null ? "No answers yet" : `${t.pct}% right · ${t.answers} answer${t.answers===1?"":"s"}`} · ${t.seen}/${t.qs.length} questions seen · <em>${lbl[t.status]}</em></span></div>
+      <div class="tpmain"><b>${esc(t.name)}</b><span>${t.pct == null ? "No answers yet" : `${t.pct}% right on your latest tries · ${t.answers} answer${t.answers===1?"":"s"} in total`} · ${t.seen}/${t.qs.length} questions seen · <em>${lbl[t.status]}</em></span></div>
       <button class="btn ${t.status==="weak"?"":"ghost"} sm" data-act="topicPractice" data-stage="${n}" data-topic="${esc(t.name)}">Practice</button></div>`).join("")}</div>
   </div></div>`;
   bindModal();
