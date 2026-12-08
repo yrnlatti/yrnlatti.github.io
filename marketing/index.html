@@ -306,6 +306,7 @@ h2.sec{font-size:.78em;margin:6px 0 10px 4px;font-weight:700;letter-spacing:.16e
 .lbtabs button{white-space:nowrap}
 .lbmsg{color:var(--muted);padding:26px 4px;text-align:center}
 .lbtable{display:flex;flex-direction:column;gap:6px}
+.lbgap{text-align:center;color:var(--faint);line-height:1;margin:-2px 0}
 .lbrow{display:grid;grid-template-columns:44px minmax(0,1.5fr) minmax(0,1.3fr) 90px 120px;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
 .lbrow.lbh{background:none;border:none;padding:0 14px 2px;color:var(--faint);font-size:.75em;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .lbrow .pos{font-weight:800;font-size:1.05em;text-align:center}
@@ -1095,7 +1096,7 @@ const goalMet = n => lastTen(n).filter(x=>x).length >= GOAL_K;
 // Ready     = all five checks below pass.
 // Mastered  = Ready, then ≥ 12/15 on a mastery check taken at least one day after becoming Ready.
 // Review    = Mastered, but not practiced for 7 days or more than 5 revised mistakes are due.
-const LV = {cover:0.5, topicTries:2, accN:20, acc:0.8, topicMin:3, topicAcc:0.7, maxMist:5, maxRev:5, checkN:15, checkPass:12, reviewDays:7, reviewDue:5};
+const LV = {cover:0.5, topicTries:2, accN:20, acc:0.8, topicMin:3, topicAcc:0.8, maxMist:5, maxRev:5, checkN:15, checkPass:12, reviewDays:7, reviewDue:5};
 const LV_NAME = {none:"Not started", practiced:"Practiced", ready:"Ready", mastered:"Mastered", review:"Needs review"};
 const LV_ICON = {none:"", practiced:"✓", ready:"★", mastered:"👑", review:"↻"};
 function sectionChecks(n){
@@ -1114,9 +1115,10 @@ function sectionChecks(n){
      detail: seen < needSeen ? `${seen} of ${qs.length} seen (${needSeen} needed for Ready)` : thin.length ? `${thin.length} topic${thin.length===1?"":"s"} tried < 2×` : `${seen}/${qs.length} seen, every topic 2×`},
     {k:"acc", ok: log.length >= LV.accN && right >= LV.acc * LV.accN, label:"Last 20",
      detail: log.length < LV.accN ? `${log.length}/20 answered` : `${right}/20 right (need 16)`},
-    {k:"topics", ok: !weak.length, label:"No weak topic",
-     detail: weak.length ? `weak: ${weak.slice(0,2).join(", ")}${weak.length>2?"…":""}` : "all topics ≥ 70%"},
-    {k:"mist", ok: mist <= LV.maxMist && revising <= LV.maxRev, label:"Mistakes", detail: `${mist} open · ${revising} revising (max ${LV.maxMist} each)`},
+    // a section you have not started yet has nothing to tick: these two only pass once you have answered something here
+    {k:"topics", ok: seen > 0 && !weak.length, label:"No weak topic",
+     detail: !seen ? "no answers yet" : weak.length ? `weak: ${weak.slice(0,2).join(", ")}${weak.length>2?"…":""}` : `all topics ≥ ${Math.round(LV.topicAcc*100)}%`},
+    {k:"mist", ok: seen > 0 && mist <= LV.maxMist && revising <= LV.maxRev, label:"Mistakes", detail: !seen ? "no answers yet" : `${mist} open · ${revising} revising (max ${LV.maxMist} each)`},
     {k:"guess", ok: true, label:"Guesses count as wrong", detail:"applied"}
   ];
   return {checks, ready: checks.every(c => c.ok), seen, total: qs.length};
@@ -1567,7 +1569,7 @@ function lbLoad(){
   lbCol().orderBy(sort === "best" ? "best" : "xp", "desc").limit(100).get()
     .then(snap => { if (sort !== LB.sort) return; LB.rows = snap.docs.map(d => Object.assign({uid: d.id}, d.data())); LB.at = Date.now(); LB.loaded = sort; })
     .catch(e => { LB.err = (e && e.code) || "error"; })
-    .finally(() => { LB.loading = false; if (V.name === "leaderboard") render(true); });
+    .finally(() => { LB.loading = false; if (V.name === "leaderboard" || V.name === "home") render(true); });
 }
 function openLeaderboard(){ LB.rows = null; go({name:"leaderboard"}); lbLoad(); }
 function leaderboardHTML(){
@@ -1578,9 +1580,7 @@ function leaderboardHTML(){
   else if (LB.err) body = `<div class="lbmsg">${String(LB.err).includes("permission") ? "The leaderboard isn't switched on yet. Check back soon." : "Couldn't load the leaderboard. Check your connection and try again."}</div>`;
   else if (!LB.rows) body = `<div class="lbmsg">Loading…</div>`;
   else if (!LB.rows.length) body = `<div class="lbmsg">No one on the board yet. Answer a question to be the first.</div>`;
-  else body = `<div class="lbtable"><div class="lbrow lbh"><span>#</span><span>Name</span><span class="hide-sm">Title</span><span class="num">XP</span><span class="num">Longest streak</span></div>${LB.rows.map((r, i) => {
-      const rk = rankInfo(r.xp || 0), pos = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1;
-      return `<div class="lbrow ${r.uid === me ? "me" : ""}"><span class="pos">${pos}</span><span class="nm">${esc(r.name || "Student")}${r.uid === me ? ` <span class="youtag">you</span>` : ""}<span class="tt2">${rk.emoji} ${esc(rk.name)}</span></span><span class="tt hide-sm">${rk.emoji} ${esc(rk.name)}</span><span class="num xp">${(r.xp || 0).toLocaleString("en")}</span><span class="num">🔥 ${r.best || 0}</span></div>`; }).join("")}</div>`;
+  else body = `<div class="lbtable"><div class="lbrow lbh"><span>#</span><span>Name</span><span class="hide-sm">Title</span><span class="num">XP</span><span class="num">Longest streak</span></div>${LB.rows.map((r, i) => lbRowHTML(r, i, me)).join("")}</div>`;
   const pos = LB.rows ? LB.rows.findIndex(r => r.uid === me) : -1;
   const note = S.settings.lbHide ? "You're hidden from the board (Settings)." : pos >= 0 ? `You're #${pos + 1} ${LB.sort === "xp" ? "by XP" : "by longest streak"}.` : answeredTotal() ? "" : "Answer a question to appear here.";
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Leaderboard</div></div>
@@ -1695,6 +1695,24 @@ function planCardHTML(){
       : `<div class="plan-tip">40 questions: revised items due, your oldest mistakes, then your weakest sessions${rev.length?" (sections that need review count double)":""}.</div><button class="btn big" data-act="today">Start today's session →</button>`}</div>
   </section>`;
 }
+/* leaderboard on the home page: top 5 by XP (+ your own row if you're further down); refreshes at most once a minute */
+function lbRowHTML(r, i, me){
+  const rk = rankInfo(r.xp || 0), pos = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1;
+  return `<div class="lbrow ${r.uid === me ? "me" : ""}"><span class="pos">${pos}</span><span class="nm">${esc(r.name || "Student")}${r.uid === me ? ` <span class="youtag">you</span>` : ""}<span class="tt2">${rk.emoji} ${esc(rk.name)}</span></span><span class="tt hide-sm">${rk.emoji} ${esc(rk.name)}</span><span class="num xp">${(r.xp || 0).toLocaleString("en")}</span><span class="num">🔥 ${r.best || 0}</span></div>`;
+}
+function lbCardHTML(){
+  if (typeof CLOUD === "undefined" || !CLOUD.on) return "";
+  const me = CLOUD.user ? CLOUD.user.uid : null;
+  if (me && !LB.loading && Date.now() - (LB.homeTry || 0) > 60000){ LB.homeTry = Date.now(); LB.sort = "xp"; setTimeout(lbLoad, 0); }
+  let body;
+  if (!me) body = `<div class="lbmsg">Sign in to see the leaderboard.</div>`;
+  else if (LB.err) body = `<div class="lbmsg">Couldn't load the leaderboard right now.</div>`;
+  else if (!LB.rows) body = `<div class="lbmsg">Loading…</div>`;
+  else if (!LB.rows.length) body = `<div class="lbmsg">No one on the board yet. Answer a question to be the first.</div>`;
+  else { const rows = LB.rows.slice().sort((a, b) => (b.xp || 0) - (a.xp || 0)), mi = rows.findIndex(r => r.uid === me);
+    body = `<div class="lbtable"><div class="lbrow lbh"><span>#</span><span>Name</span><span class="hide-sm">Title</span><span class="num">XP</span><span class="num">Longest streak</span></div>${rows.slice(0, 5).map((r, i) => lbRowHTML(r, i, me)).join("")}${mi >= 5 ? `<div class="lbgap">⋯</div>` + lbRowHTML(rows[mi], mi, me) : ""}</div>`; }
+  return `<section class="card lbhome"><div class="lbhead"><div><h3 style="margin:0">🏆 Leaderboard</h3><div class="muted" style="font-size:.85em">Top players by XP${LB.rows && LB.rows.length ? ` · ${LB.rows.length} on the board` : ""}</div></div><button class="btn ghost sm" data-act="leaderboard">Full leaderboard →</button></div>${body}</section>`;
+}
 function homeHTML(){
   const done = STAGES.filter(s => S.completed.includes(s.stage)).length;
   const m = mistakeCount(), pairs = ALLQ.filter(q => q.type==="compare"||q.type==="trap").length;
@@ -1744,7 +1762,7 @@ function homeHTML(){
       <div class="lvwrap"><div class="lvnext">${esc(nextStepText(sel))}</div>${checksHTML(sel)}</div></div>
       </div></div>`;
   }).join(`<div class="rsep"></div>`) + `</section>`;
-  return `<div class="stack">${road}${heroHTML()}${weekCardHTML()}${menus}${planCardHTML()}</div>`;
+  return `<div class="stack">${heroHTML()}${road}${lbCardHTML()}${weekCardHTML()}${menus}${planCardHTML()}</div>`;
 }
 
 
