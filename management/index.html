@@ -1963,12 +1963,13 @@ const qtopActs = () => P && P.mode === "stage" ? `<span class="qacts">${canTakeC
 const resetSecBtn = (n, cls) => `<button class="btn ghost sm ${cls||""}" data-act="secreset" data-stage="${n}" title="Clear this section's answers, success rate, mistakes and level">↺ Reset section</button>`;
 function quizTop(){
   if (P.mode === "stage"){
+    const lt = lastTen(P.stage), segs = []; for (let i=0;i<GOAL_N;i++) segs.push(`<span class="seg ${lt[i]===true?"g":lt[i]===false?"r":""}"></span>`);   // just a picture of your last 20 here, no longer a goal
     const ts = topicStats(P.stage), weakN = ts.filter(t => t.status === "weak").length, tried = stageTried(P.stage);
     const s = stageOf(P.stage); let top = "";
     if (goalMet(P.stage) && sectionLevel(P.stage) === "practiced"){ const nx = stageOf(P.stage+1);
       top += `<div class="banner"><div>✓ <strong>Practiced.</strong> Every topic is at ${Math.round(LV.topicAcc*100)}%+. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
     /* level line removed here to keep the question screen compact; its buttons sit in the header row (qtopActs) */
-    return top + `<div class="goal"><span>Goal: <strong>every topic ${Math.round(LV.topicAcc*100)}%+</strong></span><span class="ratechip ${weakN ? "r-low" : tried ? "r-good" : "r-none"}" data-act="topics" data-stage="${P.stage}" role="button" tabindex="0" style="cursor:pointer" title="See topics">${weakN ? `${weakN} weak topic${weakN === 1 ? "" : "s"}` : tried ? "No weak topic" : "No answers yet"}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
+    return top + `<div class="goal"><span>Goal: <strong>every topic ${Math.round(LV.topicAcc*100)}%+</strong></span><span class="ratechip ${weakN ? "r-low" : tried ? "r-good" : "r-none"}" data-act="topics" data-stage="${P.stage}" role="button" tabindex="0" style="cursor:pointer" title="See topics">${weakN ? `${weakN} weak topic${weakN === 1 ? "" : "s"}` : tried ? "No weak topic" : "No answers yet"}</span><span class="segs" data-act="last20" data-stage="${P.stage}" role="button" tabindex="0" title="Your last ${GOAL_N} answers here" style="cursor:pointer">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
   if (P.mode === "pairs") return `<div class="goal"><span><strong>Confusing pairs</strong> · ${P.right}/${P.n} right this session</span>${streakHTML()}${liveRate()}<span class="right">${P.pool.length} look-alike questions</span></div>`;
   const segs = P.list.map((_,i) => `<span class="seg ${P.feedback ? (P.answers[i]===true?"g":P.answers[i]===false?"r":"") : (P.picks[i]!=null?"p":"")}"></span>`).join("");
