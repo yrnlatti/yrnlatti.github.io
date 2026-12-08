@@ -1015,13 +1015,13 @@ const RANKS = [
   ["COO",7000,"⚙️","You run the machine."],
   ["CEO",9000,"👑","The company is yours. Ace that exam."],
   ["Chair of the Board",12000,"🏛️","The whole board answers to you."],
-  ["Industry Titan",14500,"🦁","Competitors study your moves."],
-  ["Tycoon",17000,"💎","You build empires before breakfast."],
-  ["Global Icon",20000,"🌍","Business schools write cases about you."],
-  ["Visionary",22500,"🔭","You see the market five years early."],
-  ["Legend",25000,"🌟","Legendary. Every 5,000 XP from here earns a white star."]
+  ["Industry Titan",13600,"🦁","Competitors study your moves."],
+  ["Tycoon",15200,"💎","You build empires before breakfast."],
+  ["Global Icon",16800,"🌍","Business schools write cases about you."],
+  ["Visionary",18400,"🔭","You see the market five years early."],
+  ["Legend",20000,"🌟","Legendary. Every 2,000 XP from here earns a white star."]
 ];
-const STAR_FROM = 25000, STAR_STEP = 5000;   // after the last title: one white star per 5,000 XP
+const STAR_FROM = 20000, STAR_STEP = 2000;   // after the last title: one white star per 2,000 XP
 const starCount = xp => xp >= STAR_FROM + STAR_STEP ? Math.floor((xp - STAR_FROM) / STAR_STEP) : 0;
 // the white star: a rounded, glossy star (same look as the site icon)
 const WSTAR = `<span class="wst" aria-hidden="true">★</span>`;
@@ -2169,7 +2169,7 @@ function achHTML(){
   const r = rankInfo(S.xp), got = achGot();
   const ladder = RANKS.map((t,i) => { const on = S.xp >= t[1], cur = i+1 === r.level;
     return `<div class="rung ${on?"on":""} ${cur?"cur":""}"><span class="lvn">${i+1}</span><span class="e">${t[2]}</span><div><b>${esc(t[0])}${cur?` <span class="pill p" style="margin-left:6px">You</span>`:""}</b><span>${on?esc(t[3]):"Locked"}</span></div><span class="xpv">${t[1].toLocaleString("en")} XP</span></div>`; }).join("")
-    + `<div class="rung ${r.stars ? "on" : ""}"><span class="lvn">★</span><span class="e"><span class="wstar" style="font-size:1.25em">${WSTAR}</span></span><div><b>White stars${r.stars ? ` <span class="pill p" style="margin-left:6px">${r.stars} earned</span>` : ""}</b><span>After Legend, every 5,000 XP adds a white star next to your title.</span></div><span class="xpv">${(STAR_FROM + STAR_STEP).toLocaleString("en")}+ XP</span></div>`;
+    + `<div class="rung ${r.stars ? "on" : ""}"><span class="lvn">★</span><span class="e"><span class="wstar" style="font-size:1.25em">${WSTAR}</span></span><div><b>White stars${r.stars ? ` <span class="pill p" style="margin-left:6px">${r.stars} earned</span>` : ""}</b><span>After Legend, every 2,000 XP adds a white star next to your title.</span></div><span class="xpv">${(STAR_FROM + STAR_STEP).toLocaleString("en")}+ XP</span></div>`;
   const cards = ACH.map(a => { const on = !!(S.ach||{})[a.id], [v, need] = a.p(), pr = Math.min(1, v/need);
     return `<div class="ach ${on?"on":""}"><div class="md">${a.e}</div><b>${esc(a.n)}</b><span>${esc(a.d)}</span>${on?`<small>Unlocked ${new Date(S.ach[a.id]).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</small>`:`<div class="prog"><i style="width:${Math.round(pr*100)}%"></i></div><small>${Math.min(v,need).toLocaleString("en")} / ${need.toLocaleString("en")}</small>`}</div>`; }).join("");
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Titles & achievements</div></div>
