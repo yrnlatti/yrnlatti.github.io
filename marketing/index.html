@@ -957,6 +957,7 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .wstar{text-shadow:none;display:inline-flex;align-items:center;gap:1px;vertical-align:-0.12em}
 .wst{color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol","Apple Symbols",sans-serif;line-height:1;text-shadow:0 0 6px rgba(255,255,255,.7)}
 .logostar{color:#fff;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol","Apple Symbols",sans-serif;text-shadow:0 1px 4px rgba(30,20,90,.35)}
+.seg3 .spd{line-height:1.15;white-space:nowrap}.seg3 .spd small{display:block;font-size:.78em;opacity:.75;font-weight:600}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2023,7 +2024,7 @@ function quizHTML(){
 }
 function answer(oi){
   const c = P.cur;
-  if (V.name === "quiz" && !P.feedback){ P.picks[P.i] = oi; FX = {kind:"pick", oi}; render(true); if (P.i < P.list.length - 1) scheduleAuto(AUTO_MS.pick); return; }
+  if (V.name === "quiz" && !P.feedback){ P.picks[P.i] = oi; FX = {kind:"pick", oi}; render(true); if (P.i < P.list.length - 1) scheduleAuto(autoMs()); return; }
   if (c.picked !== null) return;
   c.picked = oi; const q = c.q, ok = oi === q.answer;
   FX = {kind:"answer", oi, ok};
@@ -2042,7 +2043,7 @@ function answer(oi){
   if (P.mode === "stage") S.lastStage = P.stage;
   const party = !!FX.confetti;                       // render() consumes FX, so read it first
   levelCheck(lvl0); checkAch(); save(); render(true);
-  if (ok && !party) scheduleAuto(AUTO_MS.right);
+  if (ok && !party) scheduleAuto(autoMs());
 }
 function guessed(){
   cancelAuto();
@@ -2065,7 +2066,8 @@ function guessed(){
 }
 /* auto-advance (Settings): after a correct answer go on by itself; wrong answers wait so the explanation can be read */
 let AUTO_T = null;
-const AUTO_MS = {right:800, pick:300};
+const AUTO_SPEEDS = {slow:450, medium:300, fast:100};   // seconds the Next button counts down before moving on (Settings)
+const autoMs = () => AUTO_SPEEDS[S.settings.autoSpeed] || AUTO_SPEEDS.medium;
 function cancelAuto(){ clearTimeout(AUTO_T); AUTO_T = null; document.querySelectorAll(".btn.autofill").forEach(b => b.classList.remove("autofill")); }
 function scheduleAuto(ms){
   cancelAuto(); if (!S.settings.autoNext || !P) return;
@@ -2254,6 +2256,7 @@ function openSettings(){
     <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font-size:1.2em">Settings</h2><button class="round" data-act="closeModal" aria-label="Close">✕</button></div>
     ${COURSE.hubUrl ? `<div class="row"><div>All courses<div class="faint" style="font-size:.8em">Back to the trainer hub with every course</div></div><a class="btn ghost" href="${esc(COURSE.hubUrl)}">Open →</a></div>` : ""}
     <div class="row"><div>Auto-advance to the next question<div class="faint" style="font-size:.8em">After a correct answer, move on by itself. Wrong answers wait so you can read the explanation.</div></div><button class="switch ${S.settings.autoNext?"on":""}" data-act="toggleAutoNext" aria-label="Toggle auto-advance"><i></i></button></div>
+    ${S.settings.autoNext ? `<div class="row"><div>Auto-advance speed<div class="faint" style="font-size:.8em">How long to wait before the next question</div></div><div class="seg3">${[["slow","Slow","0.45s"],["medium","Medium","0.3s"],["fast","Really fast","0.1s"]].map(([k,l,t])=>`<button class="spd ${(S.settings.autoSpeed||"medium")===k?"on":""}" data-act="autoSpeed" data-s="${k}">${l}<small>${t}</small></button>`).join("")}</div></div>` : ""}
     <div class="row"><div>Shuffle answer options<div class="faint" style="font-size:.8em">New order every time a question appears</div></div><button class="switch ${S.settings.shuffle?"on":""}" data-act="toggleShuffle" aria-label="Toggle shuffle"><i></i></button></div>
     <div class="row"><div>Font size</div><div class="seg3">${["s","m","l"].map(k=>`<button class="${f===k?"on":""}" data-act="font" data-f="${k}">${k==="s"?"Small":k==="m"?"Medium":"Large"}</button>`).join("")}</div></div>
     <div class="row" style="display:block"><div style="margin-bottom:8px">Backup</div>
@@ -2284,6 +2287,7 @@ function bindModal(){
     else if (a === "lbToggle"){ S.settings.lbHide = !S.settings.lbHide; save(); lbPush(); openSettings(); toast(S.settings.lbHide ? "Hidden from the leaderboard" : "You're on the leaderboard"); }
     else if (a === "lbSaveName"){ const v = ($("#lbNameIn").value || "").replace(/\s+/g, " ").trim().slice(0, 40); S.settings.lbName = v; save(); lbPush(); openSettings(); toast("Leaderboard name saved"); }
     else if (a === "toggleShuffle"){ S.settings.shuffle = !S.settings.shuffle; save(); openSettings(); }
+    else if (a === "autoSpeed"){ S.settings.autoSpeed = el.dataset.s; save(); openSettings(); }
     else if (a === "font"){ S.settings.font = el.dataset.f; save(); header(); openSettings(); }
     else if (a === "export"){ const txt = JSON.stringify(S); $("#ioText").value = txt;
       try { const url = URL.createObjectURL(new Blob([txt], {type:"application/json"})); const link = document.createElement("a"); link.href = url; link.download = "management-trainer-progress.json"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url), 1000); } catch(err){}
