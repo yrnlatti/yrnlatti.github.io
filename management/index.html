@@ -939,6 +939,8 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .hc-rate span{font-size:.68em;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-weight:700;line-height:1.25}
 .rhead .brate{align-self:center;font-size:.8em}
 @media (max-width:720px){.hc-rate .rb-ring{width:54px;height:54px}.hc-rate .rb-ring b{width:44px;height:44px;font-size:.9em}}
+.hero .ratebar.slim{margin:22px 0 0;padding:0;border:0;background:none}
+.hero .ratebar.slim .rb-side{font-size:.92em;gap:8px}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1680,7 +1682,7 @@ function heroHTML(){
     <div><span class="pillbadge"><span class="spark">✦</span>Management Tools &amp; Principles · ${ALLQ.length.toLocaleString("en")} questions</span>
       <h1>The best study session <span class="gt">of your life.</span></h1>
       <p class="lead">${STAGES.length} sections, every slide and the textbook, one notebook. Earn XP, unlock titles and turn each mistake into a win.</p>
-      <div class="hero-cta"><button class="btn big" data-act="practice" data-stage="${cs.stage}">${tot ? "Continue" : "Start"} · ${esc(cs.short)} →</button><button class="btn ghost big" data-act="lesson" data-stage="${cs.stage}">Read the lesson</button></div></div>
+      <div class="hero-cta"><button class="btn big" data-act="practice" data-stage="${cs.stage}">${tot ? "Continue" : "Start"} · ${esc(cs.short)} →</button><button class="btn ghost big" data-act="lesson" data-stage="${cs.stage}">Read the lesson</button></div>${rateBarHTML()}</div>
     <div class="hero-card"><div class="glowball"></div>
       <div class="hc-top"><div class="ring" style="--p:${p}"><div class="in"><b>${r.level}</b><small>Level</small></div></div>
         <div style="min-width:0"><div class="caps">Your title</div><h3>${r.emoji} ${esc(r.name)}${r.starHTML}</h3><div class="muted" style="font-size:.88em">${r.next ? `${r.toNext.toLocaleString("en")} XP to ${r.next[2]} ${esc(r.next[0])}` : `${r.toNext.toLocaleString("en")} XP to your next <span class="wstar">★</span>`}</div>
@@ -1760,7 +1762,7 @@ function homeHTML(){
   </div></div>`;
   const per = innerWidth < 720 ? 3 : 99;   // desktop: the whole block on one line
   S.page = S.page || {}; S.fold = S.fold || {};
-  const road = `<section class="card road">${rateBarHTML()}` + BLOCKS.map(b => {
+  const road = `<section class="card road">` + BLOCKS.map(b => {
     const dn = b.stages.filter(n => S.completed.includes(n)).length, rdy = b.stages.filter(isReadyPlus).length, sel = S.sel[b.key] || b.stages[0], st = stageOf(sel), cp = S.cp[b.key] || {};
     const pages = Math.ceil(b.stages.length / per);
     let pg = S.page[b.key]; if (pg == null) pg = Math.floor(b.stages.indexOf(sel) / per); pg = Math.max(0, Math.min(pages-1, pg));
