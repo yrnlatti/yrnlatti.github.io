@@ -969,6 +969,10 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .goal.test .timer{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-variant-numeric:tabular-nums;line-height:1}
 .goal.test .timer.low{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.1)}
 .xpwon{margin-top:12px;font-weight:800;font-size:1.25em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}.xpwon span{font-size:.62em;font-weight:600;color:var(--muted);-webkit-text-fill-color:var(--muted)}
+.lbrow[data-act="lbProfile"]{cursor:pointer;transition:transform .2s var(--ease),border-color .2s,background .2s}
+.lbrow[data-act="lbProfile"]:hover{transform:translateY(-1px);border-color:rgba(139,104,255,.45);background:rgba(139,104,255,.08)}
+.lbprof{width:min(560px,94vw);position:relative;margin:auto}
+.lbprof-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;position:relative;z-index:1}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1613,10 +1617,17 @@ function lbPush(){
   if (typeof CLOUD === "undefined" || !CLOUD.user || !CLOUD.db) return;
   const ref = lbCol().doc(CLOUD.user.uid);
   if (S.settings.lbHide){ if (CLOUD.lbLast !== "hidden") ref.delete().then(() => { CLOUD.lbLast = "hidden"; }).catch(() => {}); return; }
-  const row = {name: lbName(), xp: Math.max(0, Math.round(S.xp || 0)), best: Math.max(0, Math.round(S.best || 0)), at: Date.now()};
-  const sig = row.name + "|" + row.xp + "|" + row.best;
+  const ar = allRate();
+  const row = {name: lbName(), xp: Math.max(0, Math.round(S.xp || 0)), best: Math.max(0, Math.round(S.best || 0)), at: Date.now(),
+    // profile card shown to others when they tap your row
+    streak: Math.max(0, Math.round(S.streak || 0)), ans: Math.max(0, answeredTotal()), succ: ar.n ? ar.pct : -1,
+    badges: achGot(), secs: S.completed.length, secN: STAGES.length};
+  const sig = [row.name, row.xp, row.best, row.streak, row.ans, row.succ, row.badges, row.secs].join("|");
   if (sig === CLOUD.lbLast) return;
-  ref.set(row).then(() => { CLOUD.lbLast = sig; }).catch(e => console.warn("leaderboard save failed", e && e.code));
+  ref.set(row).then(() => { CLOUD.lbLast = sig; }).catch(e => {
+    // older database rules only accept the basic row: save that so the leaderboard keeps working
+    if (e && e.code === "permission-denied") ref.set({name: row.name, xp: row.xp, best: row.best, at: row.at}).then(() => { CLOUD.lbLast = sig; }).catch(e2 => console.warn("leaderboard save failed", e2 && e2.code));
+    else console.warn("leaderboard save failed", e && e.code); });
 }
 function lbLoad(){
   if (typeof CLOUD === "undefined" || !CLOUD.db || !CLOUD.user){ LB.err = "signin"; return; }
@@ -1758,7 +1769,26 @@ function planCardHTML(){
 /* leaderboard on the home page: top 5 by XP (+ your own row if you're further down); refreshes at most once a minute */
 function lbRowHTML(r, i, me){
   const rk = rankInfo(r.xp || 0), pos = i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1;
-  return `<div class="lbrow ${r.uid === me ? "me" : ""}"><span class="pos">${pos}</span><span class="nm">${esc(r.name || "Student")}${r.uid === me ? ` <span class="youtag">you</span>` : ""}<span class="tt2">${rk.emoji} ${esc(rk.name)}${rk.starHTML}</span></span><span class="tt hide-sm">${rk.emoji} ${esc(rk.name)}</span><span class="num xp">${(r.xp || 0).toLocaleString("en")}</span><span class="num">🔥 ${r.best || 0}</span></div>`;
+  return `<div class="lbrow ${r.uid === me ? "me" : ""}" data-act="lbProfile" data-uid="${esc(r.uid || "")}" role="button" tabindex="0" title="See ${esc(r.name || "Student")}'s profile"><span class="pos">${pos}</span><span class="nm">${esc(r.name || "Student")}${r.uid === me ? ` <span class="youtag">you</span>` : ""}<span class="tt2">${rk.emoji} ${esc(rk.name)}${rk.starHTML}</span></span><span class="tt hide-sm">${rk.emoji} ${esc(rk.name)}</span><span class="num xp">${(r.xp || 0).toLocaleString("en")}</span><span class="num">🔥 ${r.best || 0}</span></div>`;
+}
+/* a player's profile card (same look as your own title card on the home page) */
+function openLbProfile(uid){
+  const r = (LB.rows || []).find(x => x.uid === uid); if (!r) return;
+  const rk = rankInfo(r.xp || 0), p = Math.round(rk.pct * 100), num = v => v == null ? "—" : Number(v).toLocaleString("en");
+  const succ = r.succ == null || r.succ < 0 ? null : r.succ, me = CLOUD.user && CLOUD.user.uid === uid;
+  $("#modalRoot").innerHTML = `<div class="modal" data-act="closeModal"><div class="hero-card lbprof" onclick="event.stopPropagation()" role="dialog" aria-label="${esc(r.name || "Student")}'s profile">
+    <div class="glowball"></div>
+    <div class="lbprof-top"><div class="caps">${esc(r.name || "Student")}${me ? " · you" : ""}</div><button class="round" data-act="closeModal" aria-label="Close" onclick="closeModal()">✕</button></div>
+    <div class="hc-top"><div class="ring" style="--p:${p}"><div class="in"><b>${rk.level}</b><small>Level</small></div></div>
+      <div style="min-width:0"><div class="caps">Title</div><h3>${rk.emoji} ${esc(rk.name)}${rk.starHTML}</h3><div class="muted" style="font-size:.88em">${num(r.xp)} XP${rk.next ? ` · ${rk.toNext.toLocaleString("en")} XP to ${rk.next[2]} ${esc(rk.next[0])}` : ""}</div></div>
+      <div class="hc-rate"><div class="rb-ring r-${rateCls(succ)}" style="--p:${succ || 0}"><b>${succ == null ? "–" : succ + "%"}</b></div><span>Overall<br>success</span></div></div>
+    <div class="hc-mini">
+      <div class="mini"><span class="e">🔥</span><b>${num(r.streak)}</b><span>streak</span></div>
+      <div class="mini"><span class="e">🏅</span><b>${num(r.best)}</b><span>longest streak</span></div>
+      <div class="mini"><span class="e">✍️</span><b>${num(r.ans)}</b><span>answers</span></div>
+      <div class="mini"><span class="e">🏆</span><b>${num(r.badges)}</b><span>badges</span></div>
+      <div class="mini"><span class="e">✅</span><b>${r.secs == null ? "—" : r.secs + "/" + (r.secN || STAGES.length)}</b><span>sections</span></div>
+    </div>${r.ans == null ? `<div class="faint" style="font-size:.8em;margin-top:10px">Some stats appear after ${esc(r.name || "this player")} opens the trainer again.</div>` : ""}</div></div>`;
 }
 function lbCardHTML(){
   if (typeof CLOUD === "undefined" || !CLOUD.on) return "";
@@ -2373,6 +2403,7 @@ function act(el){
   else if (a === "cp") startCheckpoint(el.dataset.block);
   else if (a === "topics") openTopics(n);
   else if (a === "last20") openLast20(n);
+  else if (a === "lbProfile") openLbProfile(el.dataset.uid);
   else if (a === "secmist") go({name:"mistakes", sec:n});
   else if (a === "topicPractice") startTopic(n, el.dataset.topic);
   else if (a === "seccheck"){ if (canTakeCheck(n)) startSecCheck(n); else { toast(nextStepText(n)); shakeEl(el); } }
