@@ -1116,10 +1116,12 @@ const stageSeen = n => stageOf(n).questions.filter(q => S.q[q.id]).length;
 const last20 = n => { const H = (S.hist[n] || []), I = (S.histIds || {})[n] || [], off = H.length - I.length;
   return H.map((ok, k) => Object.assign({ok}, k - off >= 0 ? I[k - off] : {})).slice(-GOAL_N); };
 const lastTen = n => last20(n).map(x => x.ok);
-const goalMet = n => lastTen(n).filter(x=>x).length >= GOAL_K;
+const PRACT_MIN = 20;   // questions you must have tried in a section before it can count as Practiced
+const stageTried = n => stageOf(n).questions.filter(q => S.q[q.id] && S.q[q.id].s).length;
+const goalMet = n => stageTried(n) >= PRACT_MIN && !topicStats(n).some(t => t.status === "weak");
 
 /* ---------- section levels: Practiced → Ready → Mastered (→ Needs review) ---------- */
-// Practiced = 16 of the last 20 in section practice (raised from 8/10 in Dec 2026).
+// Practiced = at least 20 questions tried here and no weak topic (every topic at 80%+ on your latest answers).
 // Ready     = all five checks below pass.
 // Mastered  = Ready, then ≥ 12/15 on a mastery check taken at least one day after becoming Ready.
 // Review    = Mastered, but not practiced for 7 days or more than 5 revised mistakes are due.
@@ -1140,8 +1142,6 @@ function sectionChecks(n){
   const checks = [
     {k:"cover", ok: seen >= needSeen && !thin.length, label:"Coverage",
      detail: seen < needSeen ? `${seen} of ${qs.length} seen (${needSeen} needed for Ready)` : thin.length ? `${thin.length} topic${thin.length===1?"":"s"} tried < 2×` : `${seen}/${qs.length} seen, every topic 2×`},
-    {k:"acc", ok: log.length >= LV.accN && right >= LV.acc * LV.accN, label:"Last 20",
-     detail: log.length < LV.accN ? `${log.length}/20 answered` : `${right}/20 right (need 16)`},
     // a section you have not started yet has nothing to tick: these two only pass once you have answered something here
     {k:"topics", ok: seen > 0 && !weak.length, label:"No weak topic",
      detail: !seen ? "no answers yet" : weak.length ? `weak: ${weak.slice(0,2).join(", ")}${weak.length>2?"…":""}` : `all topics ≥ ${Math.round(LV.topicAcc*100)}%`},
@@ -1239,7 +1239,7 @@ function nextStepText(n){
   if (lv === "ready"){ const at = checkUnlockAt(n);
     return Date.now() >= at ? "Ready. Take the 15-question mastery check (12/15 to pass)." : `Ready. The mastery check unlocks ${new Date(at).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})}.`; }
   const first = sectionChecks(n).checks.find(c => !c.ok);
-  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Get ${GOAL_K} of your last ${GOAL_N} right in this section's Practice to reach Practiced.`;
+  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Try at least ${PRACT_MIN} questions here with every topic at ${Math.round(LV.topicAcc*100)}%+ to reach Practiced (${Math.min(stageTried(n), PRACT_MIN)}/${PRACT_MIN} tried).`;
 }
 function readyCelebrate(n){
   addXP(75, "Section ready"); FX.confetti = 110;
@@ -1275,7 +1275,7 @@ function startSecCheck(n){
   const st = stageOf(n);
   startList("seccheck", shuffle(st.questions.slice()).slice(0, LV.checkN), {title:"Mastery check · " + st.short, feedback:false, sec:n});
 }
-const syncReady = () => STAGES.forEach(s => updateReady(s.stage));
+const syncReady = () => STAGES.forEach(s => { if (!S.completed.includes(s.stage) && goalMet(s.stage)) S.completed.push(s.stage); updateReady(s.stage); });
 syncReady();
 const icon = {
   lessons:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a4 4 0 0 0 0-8H9a4 4 0 0 1 0-8h7"/></svg>',
@@ -1423,7 +1423,7 @@ const ACH = [
   {id:"s5",      e:"🔥", n:"On fire",           d:"5 right answers in a row",                p:() => [S.best, 5]},
   {id:"s10",     e:"⚡", n:"Unstoppable",       d:"10 right answers in a row",               p:() => [S.best, 10]},
   {id:"s25",     e:"🌋", n:"Volcanic",          d:"25 right answers in a row",               p:() => [S.best, 25]},
-  {id:"l1",      e:"📖", n:"Section cleared",   d:"Practice a section to 16 of your last 20",   p:() => [S.completed.length, 1]},
+  {id:"l1",      e:"📖", n:"Section cleared",   d:"Reach Practiced in a section",   p:() => [S.completed.length, 1]},
   {id:"l5",      e:"🗺️", n:"Explorer",          d:"Complete 5 sections",                     p:() => [S.completed.length, 5]},
   {id:"mid",     e:"🎓", n:"Midterm ready",     d:"Complete every midterm section",          p:() => [midStages().filter(n => S.completed.includes(n)).length, midStages().length]},
   {id:"ready1",  e:"⭐", n:"Exam-ready",        d:"Get a section to Ready (all five checks)", p:() => [STAGES.filter(s => isReadyPlus(s.stage)).length, 1]},
@@ -1749,7 +1749,7 @@ function homeHTML(){
   const mk = S.cp.mock || {}, mk2 = S.cp.mock2 || {}, mx = S.cp.mixed || {}, p1 = PAPER(1).length, p2 = PAPER(2).length;
   const menus = `<div class="stack" style="gap:18px;min-width:0">
     <div class="menu"><h2 class="sec">Learn</h2><div class="mlist learnrow">
-      ${menuItem("lessons", icon.lessons, "Lessons", `One lesson per slide deck, in class order: read, then practice to 16 of 20 · ${done}/${STAGES.length} done`)}
+      ${menuItem("lessons", icon.lessons, "Lessons", `One lesson per slide deck, in class order: read, then practice every topic to 80% · ${done}/${STAGES.length} done`)}
       ${menuItem("glossary", icon.gloss, "Glossary", `${GLOSS.length} key terms from the lessons, searchable`)}
       ${menuItem("ach", icon.trophy, "Titles & achievements", `${achGot()}/${ACH.length} achievements · ${RANKS.length} titles to earn`)}
     </div></div>
@@ -1963,12 +1963,12 @@ const qtopActs = () => P && P.mode === "stage" ? `<span class="qacts">${canTakeC
 const resetSecBtn = (n, cls) => `<button class="btn ghost sm ${cls||""}" data-act="secreset" data-stage="${n}" title="Clear this section's answers, success rate, mistakes and level">↺ Reset section</button>`;
 function quizTop(){
   if (P.mode === "stage"){
-    const lt = lastTen(P.stage), segs = []; for (let i=0;i<GOAL_N;i++) segs.push(`<span class="seg ${lt[i]===true?"g":lt[i]===false?"r":""}"></span>`);
+    const ts = topicStats(P.stage), weakN = ts.filter(t => t.status === "weak").length, tried = stageTried(P.stage);
     const s = stageOf(P.stage); let top = "";
     if (goalMet(P.stage) && sectionLevel(P.stage) === "practiced"){ const nx = stageOf(P.stage+1);
-      top += `<div class="banner"><div>✓ <strong>Practiced.</strong> You got ${lt.filter(x=>x).length} of your last ${GOAL_N}. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
+      top += `<div class="banner"><div>✓ <strong>Practiced.</strong> Every topic is at ${Math.round(LV.topicAcc*100)}%+. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
     /* level line removed here to keep the question screen compact; its buttons sit in the header row (qtopActs) */
-    return top + `<div class="goal"><span>Goal: <strong>${GOAL_K} of your last ${GOAL_N}</strong> correct</span><span class="segs" data-act="last20" data-stage="${P.stage}" role="button" tabindex="0" title="See your last ${GOAL_N} answers" style="cursor:pointer">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
+    return top + `<div class="goal"><span>Goal: <strong>every topic ${Math.round(LV.topicAcc*100)}%+</strong></span><span class="ratechip ${weakN ? "r-low" : tried ? "r-good" : "r-none"}" data-act="topics" data-stage="${P.stage}" role="button" tabindex="0" style="cursor:pointer" title="See topics">${weakN ? `${weakN} weak topic${weakN === 1 ? "" : "s"}` : tried ? "No weak topic" : "No answers yet"}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
   if (P.mode === "pairs") return `<div class="goal"><span><strong>Confusing pairs</strong> · ${P.right}/${P.n} right this session</span>${streakHTML()}${liveRate()}<span class="right">${P.pool.length} look-alike questions</span></div>`;
   const segs = P.list.map((_,i) => `<span class="seg ${P.feedback ? (P.answers[i]===true?"g":P.answers[i]===false?"r":"") : (P.picks[i]!=null?"p":"")}"></span>`).join("");
@@ -2019,11 +2019,12 @@ function answer(oi){
   if (P.mode === "stage"){
     (S.hist[P.stage] = S.hist[P.stage] || []).push(ok); if (S.hist[P.stage].length > 50) S.hist[P.stage] = S.hist[P.stage].slice(-50);
     S.histIds = S.histIds || {}; const HI = S.histIds[P.stage] = S.histIds[P.stage] || []; HI.push({id:q.id, t:Date.now()}); if (HI.length > S.hist[P.stage].length) HI.splice(0, HI.length - S.hist[P.stage].length);
-    if (goalMet(P.stage) && !S.completed.includes(P.stage)){ S.completed.push(P.stage); addXP(50, "Lesson complete"); FX.confetti = 90; }
-    if (updateReady(P.stage)) readyCelebrate(P.stage);   // the Last 20 check reads this record, so re-check now it has the new answer
   } else if (P.mode === "pairs"){ P.n++; if (ok) P.right++; }
   else { P.answers[P.i] = ok; }
   if (P.mode === "stage") S.lastStage = P.stage;
+  // Practiced / Ready from any mode: the section of the question just answered
+  const qs0 = q.stage; if (qs0 && stageOf(qs0)){
+    if (goalMet(qs0) && !S.completed.includes(qs0)){ S.completed.push(qs0); addXP(50, "Section practiced"); FX.confetti = 90; } }
   const party = !!FX.confetti;                       // render() consumes FX, so read it first
   levelCheck(lvl0); checkAch(); save(); render(true);
   if (ok && !party) scheduleAuto(autoMs());
