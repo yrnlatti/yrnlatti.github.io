@@ -943,6 +943,8 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 @media (min-width:901px){.achwrap{grid-template-columns:1fr;align-items:start}
   .ladder{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
   .ladder .rung{min-height:76px}.ladder .rung:hover{transform:translateY(-2px)}}
+.achgrid{grid-auto-rows:1fr}
+@media (min-width:1100px){.achgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1077,6 +1079,7 @@ function weekStart(){ const d = new Date(); d.setHours(0,0,0,0); const wd = (d.g
 function addDays(d,n){ const x = new Date(d); x.setDate(x.getDate()+n); return x; }
 function fmtMin(sec){ const m = Math.round(sec/60); if (m < 60) return m + " min"; return Math.floor(m/60) + " h " + (m%60) + " min"; }
 function pct(a,b){ return b ? Math.round(100*a/b) : 0; }
+function achGot(){ return ACH.filter(a => (S.ach||{})[a.id]).length; }   // only achievements that still exist
 function rankInfo(xp){
   let i = 0; while (i+1 < RANKS.length && xp >= RANKS[i+1][1]) i++;
   const cur = RANKS[i], nxt = RANKS[i+1];
@@ -1428,8 +1431,6 @@ const ACH = [
   {id:"r25",     e:"🛠️", n:"Fixer",             d:"Move 25 mistakes to Revised",             p:() => [S.revTotal||0, 25]},
   {id:"r100",    e:"🧹", n:"Clean slate",       d:"Move 100 mistakes to Revised",            p:() => [S.revTotal||0, 100]},
   {id:"notes",   e:"✍️", n:"Note taker",        d:"Keep 5 notes in your notebook",           p:() => [(S.notes||[]).length, 5]},
-  {id:"owl",     e:"🦉", n:"Night owl",         d:"Answer a question after 23:00",           p:() => [S.owl ? 1 : 0, 1]},
-  {id:"bird",    e:"🐦", n:"Early bird",        d:"Answer a question before 8:00",           p:() => [S.bird ? 1 : 0, 1]},
   {id:"hour",    e:"🏃", n:"Marathon",          d:"Study 60 minutes in one day",             p:() => [Math.floor(Math.max(0, ...Object.keys(S.time).map(dayTotal))/60), 60]},
   {id:"days",    e:"📅", n:"Consistent",        d:"Study on 5 different days",               p:() => [daysStudied(), 5]},
   {id:"title",   e:"🎯", n:"Director's chair",  d:"Reach the Director title",                p:() => [rankInfo(S.xp).level, 8]}
@@ -1549,7 +1550,7 @@ let V = {name:"home"}, P = null;
 function header(){
   const r = rankInfo(S.xp);
   $("#lvl").innerHTML = `<span class="title-chip" id="titleChip" role="button" tabindex="0" title="Titles & achievements"><span class="lvn">${r.level}</span><span class="tn">${r.emoji} ${esc(r.name)}${r.starHTML}</span></span>`;
-  const ac = Object.keys(S.ach||{}).length; $("#achCount").textContent = ac ? ac : "";
+  const ac = achGot(); $("#achCount").textContent = ac ? ac : "";
   $("#xpfill").style.width = Math.max(3, Math.round(r.pct*100)) + "%";
   $("#xptext").textContent = r.next ? S.xp + " / " + r.next[1] + " XP" : S.xp + " / " + (S.xp + r.toNext) + " XP · next ★";
   $("#toNext").innerHTML = r.next ? "<b>" + r.toNext.toLocaleString("en") + " XP</b> to " + r.next[2] + " " + r.next[0] : "<b>" + r.toNext.toLocaleString("en") + " XP</b> to your next <span class=\"wstar\">★</span>";
@@ -1687,7 +1688,7 @@ function heroHTML(){
         <div class="mini"><span class="e">🔥</span><b>${S.streak}</b><span>streak</span></div>
         <div class="mini"><span class="e">🏅</span><b>${S.best || 0}</b><span>longest streak</span></div>
         <div class="mini"><span class="e">🎯</span><b>${tot ? pct(right, tot) + "%" : "—"}</b><span>success</span></div>
-        <div class="mini"><span class="e">🏆</span><b>${Object.keys(S.ach||{}).length}</b><span>badges</span></div>
+        <div class="mini"><span class="e">🏆</span><b>${achGot()}</b><span>badges</span></div>
         <div class="mini"><span class="e">✅</span><b>${S.completed.length}/${STAGES.length}</b><span>sections</span></div>
       </div></div>
   </section>`;
@@ -1740,7 +1741,7 @@ function homeHTML(){
     <div class="menu"><h2 class="sec">Learn</h2><div class="mlist learnrow">
       ${menuItem("lessons", icon.lessons, "Lessons", `One lesson per slide deck, in class order: read, then practice to 16 of 20 · ${done}/${STAGES.length} done`)}
       ${menuItem("glossary", icon.gloss, "Glossary", `${GLOSS.length} key terms from the lessons, searchable`)}
-      ${menuItem("ach", icon.trophy, "Titles & achievements", `${Object.keys(S.ach||{}).length}/${ACH.length} achievements · ${RANKS.length} titles to earn`)}
+      ${menuItem("ach", icon.trophy, "Titles & achievements", `${achGot()}/${ACH.length} achievements · ${RANKS.length} titles to earn`)}
     </div></div>
   <div class="menus">
     <div class="menu"><h2 class="sec">Practice</h2><div class="mlist">
@@ -2158,7 +2159,7 @@ function mistakesHTML(){
 
 /* ---------- titles & achievements ---------- */
 function achHTML(){
-  const r = rankInfo(S.xp), got = Object.keys(S.ach||{}).length;
+  const r = rankInfo(S.xp), got = achGot();
   const ladder = RANKS.map((t,i) => { const on = S.xp >= t[1], cur = i+1 === r.level;
     return `<div class="rung ${on?"on":""} ${cur?"cur":""}"><span class="lvn">${i+1}</span><span class="e">${t[2]}</span><div><b>${esc(t[0])}${cur?` <span class="pill p" style="margin-left:6px">You</span>`:""}</b><span>${on?esc(t[3]):"Locked"}</span></div><span class="xpv">${t[1].toLocaleString("en")} XP</span></div>`; }).join("")
     + `<div class="rung ${r.stars ? "on" : ""}"><span class="lvn">★</span><span class="e"><span class="wstar" style="font-size:1.1em">★</span></span><div><b>White stars${r.stars ? ` <span class="pill p" style="margin-left:6px">${r.stars} earned</span>` : ""}</b><span>After Legend, every 5,000 XP adds a white star next to your title.</span></div><span class="xpv">${(STAR_FROM + STAR_STEP).toLocaleString("en")}+ XP</span></div>`;
