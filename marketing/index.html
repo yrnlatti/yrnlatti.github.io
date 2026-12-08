@@ -954,6 +954,8 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 @media (max-width:720px){.hc-rate .rb-ring{width:54px;height:54px}.hc-rate .rb-ring b{width:44px;height:44px;font-size:.9em}}
 .hero .ratebar.slim{margin:22px 0 0;padding:0;border:0;background:none}
 .hero .ratebar.slim .rb-side{font-size:.92em;gap:8px}
+.wstar{text-shadow:none;display:inline-flex;align-items:center;gap:1px;vertical-align:-0.12em}
+.wst{width:1.05em;height:1.05em;flex:none;filter:drop-shadow(0 0 4px rgba(255,255,255,.7)) drop-shadow(0 0 9px rgba(190,170,255,.45))}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1030,7 +1032,9 @@ const RANKS = COURSE.ranks || [
 ];
 const STAR_FROM = 25000, STAR_STEP = 5000;   // after the last title: one white star per 5,000 XP
 const starCount = xp => xp >= STAR_FROM + STAR_STEP ? Math.floor((xp - STAR_FROM) / STAR_STEP) : 0;
-const starsHTML = n => n > 0 ? ` <span class="wstar" title="${n} white star${n > 1 ? "s" : ""}">${n > 5 ? "★×" + n : "★".repeat(n)}</span>` : "";
+// the white star: a rounded, glossy star (same look as the site icon)
+const WSTAR = `<svg class="wst" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="wsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eef2f8"/><stop offset="1" stop-color="#c4d0e2"/></linearGradient></defs><polygon points="12,3.6 14.88,8.84 20.75,9.96 16.66,14.31 17.41,20.24 12,17.7 6.59,20.24 7.34,14.31 3.25,9.96 9.12,8.84" fill="url(#wsg)" stroke="url(#wsg)" stroke-width="3.2" stroke-linejoin="round"/><polygon points="12,3.6 14.88,8.84 20.75,9.96 16.66,14.31 17.41,20.24 12,17.7 6.59,20.24 7.34,14.31 3.25,9.96 9.12,8.84" fill="none" stroke="#94a6c2" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="round" transform="translate(12 12.4) scale(1.16) translate(-12 -12.4)"/><ellipse cx="12" cy="9.6" rx="4.2" ry="2.3" fill="#fff" opacity=".75"/></svg>`;
+const starsHTML = n => n > 0 ? ` <span class="wstar" title="${n} white star${n > 1 ? "s" : ""}">${n > 5 ? WSTAR + "×" + n : WSTAR.repeat(n)}</span>` : "";
 // where a question's concept appears: in the session's slides AND its required reading (core), in one of them, or neither (thin)
 const COV_W = {core:2.2, slides:1, reading:1, thin:0.4}, covW = q => COV_W[q.cov] || 1;
 const COV_LABEL = {core:["Slides + reading","Covered in both the slides and the required reading: very likely on the exam"], slides:["Slides","Covered in the slides"], reading:["Reading","Covered in the required reading (book chapter, case or note)"]};
@@ -1564,7 +1568,7 @@ function header(){
   const ac = achGot(); $("#achCount").textContent = ac ? ac : "";
   $("#xpfill").style.width = Math.max(3, Math.round(r.pct*100)) + "%";
   $("#xptext").textContent = r.next ? S.xp + " / " + r.next[1] + " XP" : S.xp + " / " + (S.xp + r.toNext) + " XP · next ★";
-  $("#toNext").innerHTML = r.next ? "<b>" + r.toNext.toLocaleString("en") + " XP</b> to " + r.next[2] + " " + r.next[0] : "<b>" + r.toNext.toLocaleString("en") + " XP</b> to your next <span class=\"wstar\">★</span>";
+  $("#toNext").innerHTML = r.next ? "<b>" + r.toNext.toLocaleString("en") + " XP</b> to " + r.next[2] + " " + r.next[0] : "<b>" + r.toNext.toLocaleString("en") + " XP</b> to your next <span class=\"wstar\">" + WSTAR + "</span>";
   const m = mistakeCount(), ml = $("#mistakesLink"); ml.textContent = m + (m===1 ? " mistake" : " mistakes");
   if (lastMist !== null && m !== lastMist && !RM){ ml.style.display = "inline-block"; ml.classList.remove("bump"); void ml.offsetWidth; ml.classList.add("bump"); }
   lastMist = m;
@@ -1697,7 +1701,7 @@ function heroHTML(){
       <div class="hero-cta"><button class="btn big" data-act="practice" data-stage="${cs.stage}">${tot ? "Continue" : "Start"} · ${esc(cs.short)} →</button><button class="btn ghost big" data-act="lesson" data-stage="${cs.stage}">Read the lesson</button></div>${rateBarHTML()}</div>
     <div class="hero-card"><div class="glowball"></div>
       <div class="hc-top"><div class="ring" style="--p:${p}"><div class="in"><b>${r.level}</b><small>Level</small></div></div>
-        <div style="min-width:0"><div class="caps">Your title</div><h3>${r.emoji} ${esc(r.name)}${r.starHTML}</h3><div class="muted" style="font-size:.88em">${r.next ? `${r.toNext.toLocaleString("en")} XP to ${r.next[2]} ${esc(r.next[0])}` : `${r.toNext.toLocaleString("en")} XP to your next <span class="wstar">★</span>`}</div>
+        <div style="min-width:0"><div class="caps">Your title</div><h3>${r.emoji} ${esc(r.name)}${r.starHTML}</h3><div class="muted" style="font-size:.88em">${r.next ? `${r.toNext.toLocaleString("en")} XP to ${r.next[2]} ${esc(r.next[0])}` : `${r.toNext.toLocaleString("en")} XP to your next <span class="wstar">${WSTAR}</span>`}</div>
         <div class="hc-btns"><button class="btn ghost sm" data-act="ach"><span class="bi">🎖️</span>All titles<span class="ar">→</span></button><button class="btn ghost sm" data-act="leaderboard"><span class="bi">🏆</span>Leaderboard<span class="ar">→</span></button></div></div>${heroRateHTML()}</div>
       <div class="hc-mini">
         <div class="mini"><span class="e">🔥</span><b>${S.streak}</b><span>streak</span></div>
@@ -2177,7 +2181,7 @@ function achHTML(){
   const r = rankInfo(S.xp), got = achGot();
   const ladder = RANKS.map((t,i) => { const on = S.xp >= t[1], cur = i+1 === r.level;
     return `<div class="rung ${on?"on":""} ${cur?"cur":""}"><span class="lvn">${i+1}</span><span class="e">${t[2]}</span><div><b>${esc(t[0])}${cur?` <span class="pill p" style="margin-left:6px">You</span>`:""}</b><span>${on?esc(t[3]):"Locked"}</span></div><span class="xpv">${t[1].toLocaleString("en")} XP</span></div>`; }).join("")
-    + `<div class="rung ${r.stars ? "on" : ""}"><span class="lvn">★</span><span class="e"><span class="wstar" style="font-size:1.1em">★</span></span><div><b>White stars${r.stars ? ` <span class="pill p" style="margin-left:6px">${r.stars} earned</span>` : ""}</b><span>After Legend, every 5,000 XP adds a white star next to your title.</span></div><span class="xpv">${(STAR_FROM + STAR_STEP).toLocaleString("en")}+ XP</span></div>`;
+    + `<div class="rung ${r.stars ? "on" : ""}"><span class="lvn">★</span><span class="e"><span class="wstar" style="font-size:1.25em">${WSTAR}</span></span><div><b>White stars${r.stars ? ` <span class="pill p" style="margin-left:6px">${r.stars} earned</span>` : ""}</b><span>After Legend, every 5,000 XP adds a white star next to your title.</span></div><span class="xpv">${(STAR_FROM + STAR_STEP).toLocaleString("en")}+ XP</span></div>`;
   const cards = ACH.map(a => { const on = !!(S.ach||{})[a.id], [v, need] = a.p(), pr = Math.min(1, v/need);
     return `<div class="ach ${on?"on":""}"><div class="md">${a.e}</div><b>${esc(a.n)}</b><span>${esc(a.d)}</span>${on?`<small>Unlocked ${new Date(S.ach[a.id]).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</small>`:`<div class="prog"><i style="width:${Math.round(pr*100)}%"></i></div><small>${Math.min(v,need).toLocaleString("en")} / ${need.toLocaleString("en")}</small>`}</div>`; }).join("");
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Titles & achievements</div></div>
