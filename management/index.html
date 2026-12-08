@@ -2127,9 +2127,9 @@ function finishList(timeUp){
   const lvl0 = rankInfo(S.xp).level;
   if (!P.feedback){
     P.list.forEach((q,i) => { const ok = P.picks[i] === q.answer; P.answers[i] = ok; if (P.picks[i] != null && !P.practiceOnly) record(q, ok); });
-    // exam XP grows exponentially with the grade: 100% = 3000, 90% ≈ 1000, 80% ≈ 330, 70% ≈ 110 (full-size 50-question exam; shorter tests scale down)
+    // exam XP grows exponentially with the grade: 100% = 3000, 90% ≈ 1000, 80% ≈ 330, 70% ≈ 110 (50-question exam; a 20-question test gets half: 1500 / 500)
     const sc0 = P.answers.filter(x => x).length, p0 = sc0 / P.list.length;
-    P.xpWon = sc0 ? Math.round(EXAM_XP_TOP * Math.exp(EXAM_XP_K * (p0 - 1)) * Math.min(1, P.list.length / 50)) : 0;
+    P.xpWon = sc0 ? Math.round(EXAM_XP_TOP * Math.exp(EXAM_XP_K * (p0 - 1)) * Math.min(1, P.list.length / 40)) : 0;
     if (P.xpWon) S.xp += P.xpWon;
   }
   P.score = P.answers.filter(x=>x).length; P.timeUp = !!timeUp; P.endAt = null;
