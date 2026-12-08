@@ -943,7 +943,8 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .hero .ratebar.slim{margin:22px 0 0;padding:0;border:0;background:none}
 .hero .ratebar.slim .rb-side{font-size:.92em;gap:8px}
 .wstar{text-shadow:none;display:inline-flex;align-items:center;gap:1px;vertical-align:-0.12em}
-.wst{width:1.05em;height:1.05em;flex:none;filter:drop-shadow(0 0 4px rgba(255,255,255,.7)) drop-shadow(0 0 9px rgba(190,170,255,.45))}
+.wst{color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol","Apple Symbols",sans-serif;line-height:1;text-shadow:0 0 6px rgba(255,255,255,.7)}
+.logostar{color:#fff;line-height:1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Symbol","Apple Symbols",sans-serif;text-shadow:0 1px 4px rgba(30,20,90,.35)}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -955,7 +956,7 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 <header class="top">
   <div class="wrap">
     <div class="hrow">
-      <div class="brand" id="brand" role="button" tabindex="0"><span class="ico"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" style="filter:drop-shadow(0 1px 3px rgba(30,20,90,.35))"><defs><linearGradient id="lgs22" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eef2f8"/><stop offset="1" stop-color="#c4d0e2"/></linearGradient></defs><polygon points="12,3.6 14.88,8.84 20.75,9.96 16.66,14.31 17.41,20.24 12,17.7 6.59,20.24 7.34,14.31 3.25,9.96 9.12,8.84" fill="url(#lgs22)" stroke="url(#lgs22)" stroke-width="3.2" stroke-linejoin="round"/><ellipse cx="12" cy="9.6" rx="4.2" ry="2.3" fill="#fff" opacity=".75"/></svg></span><span><span class="tt">TT / </span>Management Trainer</span></div>
+      <div class="brand" id="brand" role="button" tabindex="0"><span class="ico"><span class="logostar" style="font-size:24px" aria-hidden="true">★</span></span><span><span class="tt">TT / </span>Management Trainer</span></div>
       <div class="by">By: Davide Lattarulo<span class="insp">Inspired by Simon Duran Alvarado</span></div>
       <div class="hright">
         <a href="../" class="hlink hide-sm" title="All trainers">All courses</a>
@@ -1022,7 +1023,7 @@ const RANKS = [
 const STAR_FROM = 25000, STAR_STEP = 5000;   // after the last title: one white star per 5,000 XP
 const starCount = xp => xp >= STAR_FROM + STAR_STEP ? Math.floor((xp - STAR_FROM) / STAR_STEP) : 0;
 // the white star: a rounded, glossy star (same look as the site icon)
-const WSTAR = `<svg class="wst" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="wsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eef2f8"/><stop offset="1" stop-color="#c4d0e2"/></linearGradient></defs><polygon points="12,3.6 14.88,8.84 20.75,9.96 16.66,14.31 17.41,20.24 12,17.7 6.59,20.24 7.34,14.31 3.25,9.96 9.12,8.84" fill="url(#wsg)" stroke="url(#wsg)" stroke-width="3.2" stroke-linejoin="round"/><polygon points="12,3.6 14.88,8.84 20.75,9.96 16.66,14.31 17.41,20.24 12,17.7 6.59,20.24 7.34,14.31 3.25,9.96 9.12,8.84" fill="none" stroke="#94a6c2" stroke-opacity=".55" stroke-width=".8" stroke-linejoin="round" transform="translate(12 12.4) scale(1.16) translate(-12 -12.4)"/><ellipse cx="12" cy="9.6" rx="4.2" ry="2.3" fill="#fff" opacity=".75"/></svg>`;
+const WSTAR = `<span class="wst" aria-hidden="true">★</span>`;
 const starsHTML = n => n > 0 ? ` <span class="wstar" title="${n} white star${n > 1 ? "s" : ""}">${n > 5 ? WSTAR + "×" + n : WSTAR.repeat(n)}</span>` : "";
 // where a question's concept appears: in the session's slides AND its required reading (core), in one of them, or neither (thin)
 const COV_W = {core:2.2, slides:1, reading:1, thin:0.4}, covW = q => COV_W[q.cov] || 1;
@@ -1542,7 +1543,7 @@ const CUR = {x:innerWidth/2, y:innerHeight/3, tx:innerWidth/2, ty:innerHeight/3}
   let seen = false; try { seen = sessionStorage.getItem("mt-intro") === "1"; sessionStorage.setItem("mt-intro","1"); } catch(e){}
   if (seen || RM) return;
   const r = rankInfo(S.xp), el = document.createElement("div"); el.className = "intro-splash";
-  el.innerHTML = `<div class="core"><div class="halo"></div><div class="logo"><svg width="48" height="48" viewBox="0 0 24 24" aria-hidden="true" style="filter:drop-shadow(0 1px 3px rgba(30,20,90,.35))"><defs><linearGradient id="lgs48" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eef2f8"/><stop offset="1" stop-color="#c4d0e2"/></linearGradient></defs><polygon points="12,3.6 14.88,8.84 20.75,9.96 16.66,14.31 17.41,20.24 12,17.7 6.59,20.24 7.34,14.31 3.25,9.96 9.12,8.84" fill="url(#lgs48)" stroke="url(#lgs48)" stroke-width="3.2" stroke-linejoin="round"/><ellipse cx="12" cy="9.6" rx="4.2" ry="2.3" fill="#fff" opacity=".75"/></svg></div>
+  el.innerHTML = `<div class="core"><div class="halo"></div><div class="logo"><span class="logostar" style="font-size:50px" aria-hidden="true">★</span></div>
     <h1>${S.xp ? `Welcome back, <span class="gt">${esc(r.name)}</span>` : `Let's make this <span class="gt">legendary</span>`}</h1><p>${S.xp ? "Your best study session starts now." : "The best study session of your life starts now."}</p></div>`;
   document.body.appendChild(el);
   const out = () => { if (el.classList.contains("out")) return; el.classList.add("out"); setTimeout(() => el.remove(), 700); };
@@ -2483,7 +2484,7 @@ const CLOUD = window.__CLOUD = {on:false, user:null, db:null, auth:null, timer:n
 function gateEl(){ let g = document.getElementById("gate"); if (!g){ g = document.createElement("div"); g.id = "gate"; document.body.appendChild(g); } return g; }
 function hideGate(){ const g = document.getElementById("gate"); if (g){ g.classList.add("out"); setTimeout(() => g.remove(), 500); } document.body.classList.remove("gated"); }
 function gateShell(inner){
-  return `<div class="gcard"><div class="glogo"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true" style="filter:drop-shadow(0 1px 3px rgba(30,20,90,.35))"><defs><linearGradient id="lgs34" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#eef2f8"/><stop offset="1" stop-color="#c4d0e2"/></linearGradient></defs><polygon points="12,3.6 14.88,8.84 20.75,9.96 16.66,14.31 17.41,20.24 12,17.7 6.59,20.24 7.34,14.31 3.25,9.96 9.12,8.84" fill="url(#lgs34)" stroke="url(#lgs34)" stroke-width="3.2" stroke-linejoin="round"/><ellipse cx="12" cy="9.6" rx="4.2" ry="2.3" fill="#fff" opacity=".75"/></svg></div>${inner}
+  return `<div class="gcard"><div class="glogo"><span class="logostar" style="font-size:36px" aria-hidden="true">★</span></div>${inner}
     <div class="gfoot">Management Tools &amp; Principles · IE University · sign-in v5</div></div>`;
 }
 function gateTabs(mode){ return `<div class="gtabs" role="tablist"><button type="button" class="${mode==="signin"?"on":""}" data-gmode="signin">Sign in</button><button type="button" class="${mode==="create"?"on":""}" data-gmode="create">Create account</button></div>`; }
