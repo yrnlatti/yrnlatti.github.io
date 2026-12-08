@@ -1068,6 +1068,7 @@ function fresh(){
 function migrate(d){
   const s = Object.assign(fresh(), d || {});
   s.settings = Object.assign({shuffle:true,font:"m"}, s.settings);
+  if (!s.settings.lbOnV2){ delete s.settings.lbHide; s.settings.lbOnV2 = 1; }   // once: everyone starts visible on the leaderboard; they can turn it off again in Settings
   if (d && d.mistakes && !d.mist){ s.mist = {}; Object.keys(d.mistakes).forEach(k => s.mist[k] = 0); }
   delete s.mistakes;
   if (!d || !d.v || d.v < 4){ s.hist = {}; s.completed = []; s.sel = Object.fromEntries(BLOCKS.map(b => [b.key, b.stages[0]])); }
