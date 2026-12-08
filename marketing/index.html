@@ -1081,6 +1081,11 @@ function migrate(d){
   s.plan = Object.assign({lastMixed:null, since:null}, s.plan); if (!s.plan.since) s.plan.since = Date.now();
   if (!d || !d.secLog){ Object.keys(s.hist || {}).forEach(n => { s.secLog[n] = (s.hist[n] || []).slice(-30); }); }
   STAGES.forEach(st => { const n = st.stage, L = ((s.hist || {})[n] || []).slice(-GOAL_N); if (!s.completed.includes(n) && L.filter(x => x).length >= GOAL_K) s.completed.push(n); });
+  if (!s.fixLearnV1){ s.fixLearnV1 = 1;
+    Object.entries(s.rev).forEach(([id, rv]) => { if (rv.learned || !QBY[id]) return; const n = QBY[id].stage;
+      const near = e => e && e.id === id && Math.abs((e.t || 0) - (rv.t || 0)) < 15000;
+      const viaPractice = ((s.histIds || {})[n] || []).some(near) || ((s.secIds || {})[n] || []).some(e => near(e) && e.m && e.m !== "review");
+      if (viaPractice){ rv.learned = 1; rv.k = REV_STEPS.length; delete rv.due; } }); }
   s.page = {}; s.v = 5; return s;
 }
 let S = migrate(load());
@@ -1346,7 +1351,9 @@ function record(q, correct){
   r.s++; r.last = S.tick;
   let moved = null;
   if (correct){ r.c++; r.st++; S.streak++; S.best = Math.max(S.best, S.streak);
-    if (q.id in S.mist){ const m = S.mist[q.id]; delete S.mist[q.id]; S.rev[q.id] = {t:Date.now(), w:(m && m.w) || 1, c:0, k:0, due:Date.now() + REV_STEPS[0]*DAY_MS}; S.revTotal = (S.revTotal||0) + 1; moved = "up"; }
+    // right in normal practice (anything but the Mistakes page) = fixed for good: straight to Learned
+    if (q.id in S.mist && !(P && P.mode === "review")){ const m = S.mist[q.id]; delete S.mist[q.id]; S.rev[q.id] = {t:Date.now(), w:(m && m.w) || 1, c:1, k:REV_STEPS.length, learned:1, seen:Date.now()}; S.revTotal = (S.revTotal||0) + 1; moved = "fixed"; }
+    else if (q.id in S.mist){ const m = S.mist[q.id]; delete S.mist[q.id]; S.rev[q.id] = {t:Date.now(), w:(m && m.w) || 1, c:0, k:0, due:Date.now() + REV_STEPS[0]*DAY_MS}; S.revTotal = (S.revTotal||0) + 1; moved = "up"; }
     else if (q.id in S.rev){ const rv = S.rev[q.id]; rv.c++; rv.seen = Date.now();
       if (!rv.learned){ rv.learned = 1; rv.k = REV_STEPS.length; delete rv.due; moved = "learned"; } }
   } else {
@@ -2006,7 +2013,7 @@ function quizHTML(){
     else if (examMode && picked === oi) cls += " pick";
     return `<button class="${cls}" data-act="ans" data-oi="${oi}" ${answered?"disabled":""}><span class="k">${pos+1}</span><span>${esc(q.options[oi])}</span></button>`; }).join("");
   const ok = answered && c.picked === q.answer;
-  const expl = answered ? `<div class="expl"><div class="res ${ok?"g":"r"}">${ok?"✓ Correct":"✗ Not quite. The answer is: "+esc(q.options[q.answer])}</div><div>${md(q.explanation)}</div><div class="src">Source: ${esc(q.source)}</div>${ok && !c.guessed ? `<button class="moved guess" data-act="guess" title="Shortcut: G">I guessed 🤞</button>` : ""}${c.moved==="up"?`<span class="moved up">🩹 Fixed! Moved to Revised · back in ${REV_STEPS[0]} day</span>`:c.moved==="learned"?`<span class="moved up">🎓 Learned ✓</span>`:c.moved==="step"?`<span class="moved up">✓ Next review in ${REV_STEPS[S.rev[q.id].k]} days</span>`:c.guessed?`<span class="moved down">🤞 Marked as guessed · added to Mistakes</span>`:c.moved==="down"?`<span class="moved down">↺ Back to your mistakes</span>`:(!ok?`<span class="moved down">✗ Added to Mistakes · ${esc(stageOf(q.stage)?stageOf(q.stage).short:"")}</span>`:"")}${(S.notes||[]).some(n=>n.qid===q.id)?`<span class="savenote done">✓ In your notebook</span>`:`<button class="savenote" data-act="noteq">✎ Save to notebook</button>`}</div>` : "";
+  const expl = answered ? `<div class="expl"><div class="res ${ok?"g":"r"}">${ok?"✓ Correct":"✗ Not quite. The answer is: "+esc(q.options[q.answer])}</div><div>${md(q.explanation)}</div><div class="src">Source: ${esc(q.source)}</div>${ok && !c.guessed ? `<button class="moved guess" data-act="guess" title="Shortcut: G">I guessed 🤞</button>` : ""}${c.moved==="up"?`<span class="moved up">🩹 Fixed! Moved to Revised · back in ${REV_STEPS[0]} day</span>`:c.moved==="learned"?`<span class="moved up">🎓 Learned ✓</span>`:c.moved==="fixed"?`<span class="moved up">🎓 Mistake fixed · straight to Learned ✓</span>`:c.moved==="step"?`<span class="moved up">✓ Next review in ${REV_STEPS[S.rev[q.id].k]} days</span>`:c.guessed?`<span class="moved down">🤞 Marked as guessed · added to Mistakes</span>`:c.moved==="down"?`<span class="moved down">↺ Back to your mistakes</span>`:(!ok?`<span class="moved down">✗ Added to Mistakes · ${esc(stageOf(q.stage)?stageOf(q.stage).short:"")}</span>`:"")}${(S.notes||[]).some(n=>n.qid===q.id)?`<span class="savenote done">✓ In your notebook</span>`:`<button class="savenote" data-act="noteq">✎ Save to notebook</button>`}</div>` : "";
   let buttons = "";
   if (examMode){
     const last = P.i === P.list.length - 1;
@@ -2035,6 +2042,7 @@ function answer(oi){
   const lvl0 = rankInfo(S.xp).level;
   c.moved = record(q, ok); if (ok) addXP(S.streak >= 5 ? 15 : 10);
   if (c.moved === "up") setTimeout(() => toast("🩹 Mistake fixed · moved to Revised"), 250);
+  if (c.moved === "fixed") setTimeout(() => toast("🎓 Mistake fixed · moved to Learned"), 250);
   if (updateReady(q.stage)) readyCelebrate(q.stage);
   P.sn = (P.sn||0) + 1; if (ok) P.sr = (P.sr||0) + 1;
   if (P.mode === "stage"){
@@ -2064,7 +2072,7 @@ function guessed(){
   const mr = S.mastered[q.stage] && S.mastered[q.stage].rv; if (mr && mr.length) mr[mr.length - 1] = false;
   const dd = S.days[dkey()]; if (dd && dd.r > 0){ dd.r--; dd.w++; if (dd.by && dd.by[q.stage||0]){ dd.by[q.stage||0][0] = Math.max(0, dd.by[q.stage||0][0]-1); dd.by[q.stage||0][1]++; } }
   S.streak = 0; updateReady(q.stage);
-  if (q.id in S.rev){ if (c.moved === "up") S.revTotal = Math.max(0, (S.revTotal||1) - 1); delete S.rev[q.id]; }
+  if (q.id in S.rev){ if (c.moved === "up" || c.moved === "fixed") S.revTotal = Math.max(0, (S.revTotal||1) - 1); delete S.rev[q.id]; }
   S.mist[q.id] = {t:Date.now(), w:1, g:1}; c.guessed = true; c.moved = null;
   if (P.sr) P.sr--; if (P.mode === "pairs" && P.right) P.right--; else if (P.answers && P.answers[P.i] === true) P.answers[P.i] = false;
   save(); render(true); toast("🤞 Added to Mistakes so it comes back");
