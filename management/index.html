@@ -1582,7 +1582,6 @@ function lbPush(){
   if (typeof CLOUD === "undefined" || !CLOUD.user || !CLOUD.db) return;
   const ref = lbCol().doc(CLOUD.user.uid);
   if (S.settings.lbHide){ if (CLOUD.lbLast !== "hidden") ref.delete().then(() => { CLOUD.lbLast = "hidden"; }).catch(() => {}); return; }
-  if (!answeredTotal()) return;
   const row = {name: lbName(), xp: Math.max(0, Math.round(S.xp || 0)), best: Math.max(0, Math.round(S.best || 0)), at: Date.now()};
   const sig = row.name + "|" + row.xp + "|" + row.best;
   if (sig === CLOUD.lbLast) return;
@@ -1608,7 +1607,7 @@ function leaderboardHTML(){
   else if (!LB.rows.length) body = `<div class="lbmsg">No one on the board yet. Answer a question to be the first.</div>`;
   else body = `<div class="lbtable"><div class="lbrow lbh"><span>#</span><span>Name</span><span class="hide-sm">Title</span><span class="num">XP</span><span class="num">Longest streak</span></div>${LB.rows.map((r, i) => lbRowHTML(r, i, me)).join("")}</div>`;
   const pos = LB.rows ? LB.rows.findIndex(r => r.uid === me) : -1;
-  const note = S.settings.lbHide ? "You're hidden from the board (Settings)." : pos >= 0 ? `You're #${pos + 1} ${LB.sort === "xp" ? "by XP" : "by longest streak"}.` : answeredTotal() ? "" : "Answer a question to appear here.";
+  const note = S.settings.lbHide ? "You're hidden from the board (Settings)." : pos >= 0 ? `You're #${pos + 1} ${LB.sort === "xp" ? "by XP" : "by longest streak"}.` : "";
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Leaderboard</div></div>
     <section class="card"><div class="lbhead"><div><h2 style="margin:0">🏆 Leaderboard</h2><div class="muted" style="font-size:.88em">Everyone signed in who has answered questions${note ? " · " + note : ""}</div></div>${tabs}</div>${body}
     <div class="faint" style="font-size:.8em;margin-top:14px">You appear as <b>${esc(lbName())}</b>. Change your name or hide yourself in Settings.</div></section></div>`;
