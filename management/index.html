@@ -956,6 +956,7 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .goal.test .right{margin-left:0;width:auto;flex:none}
 .goal.test .timer{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-variant-numeric:tabular-nums;line-height:1}
 .goal.test .timer.low{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.1)}
+.xpwon{margin-top:12px;font-weight:800;font-size:1.25em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}.xpwon span{font-size:.62em;font-weight:600;color:var(--muted);-webkit-text-fill-color:var(--muted)}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2121,11 +2122,15 @@ function prev(){ cancelAuto();
     FX = {kind:"swap"}; render(); window.scrollTo(0,0); return;
   }
   if (P.i > 0){ P.i--; P.cur = {q:P.list[P.i], order:P.orders[P.i], picked:null}; FX = {kind:"swap"}; render(); window.scrollTo(0,0); } }
+const EXAM_XP_TOP = 3000, EXAM_XP_K = Math.log(3) / 0.1;   // ×3 XP for every 10 points closer to 100%
 function finishList(timeUp){
   const lvl0 = rankInfo(S.xp).level;
   if (!P.feedback){
-    P.list.forEach((q,i) => { const ok = P.picks[i] === q.answer; P.answers[i] = ok; if (P.picks[i] != null && !P.practiceOnly){ record(q, ok); if (ok) S.xp += 10; } });
-    if (P.practiceOnly) S.xp += 5 * P.answers.filter(x => x).length;   // quick exam: a little XP, nothing else saved
+    P.list.forEach((q,i) => { const ok = P.picks[i] === q.answer; P.answers[i] = ok; if (P.picks[i] != null && !P.practiceOnly) record(q, ok); });
+    // exam XP grows exponentially with the grade: 100% = 3000, 90% ≈ 1000, 80% ≈ 330, 70% ≈ 110 (full-size 50-question exam; shorter tests scale down)
+    const sc0 = P.answers.filter(x => x).length, p0 = sc0 / P.list.length;
+    P.xpWon = sc0 ? Math.round(EXAM_XP_TOP * Math.exp(EXAM_XP_K * (p0 - 1)) * Math.min(1, P.list.length / 50)) : 0;
+    if (P.xpWon) S.xp += P.xpWon;
   }
   P.score = P.answers.filter(x=>x).length; P.timeUp = !!timeUp; P.endAt = null;
   if (!P.feedback) [...new Set(P.list.map(q => q.stage))].forEach(st => { if (updateReady(st)) addXP(75, "Section ready"); });
@@ -2137,7 +2142,7 @@ function finishList(timeUp){
   const n = P.list.length, passed = P.mode === "seccheck" ? P.passed : P.score >= Math.ceil(PASS*n);
   const key = P.block || P.key;
   if (key){ const cp = S.cp[key] || {}; cp.best = Math.max(cp.best||0, P.score); cp.last = P.score; if (passed) cp.passed = true; S.cp[key] = cp;
-    if (passed && (P.mode==="cp"||P.mode==="mock"||P.mode==="mixed")) addXP(100, "Passed"); }
+  }
   if (P.mode === "mixed"){ S.plan = S.plan || {}; S.plan.lastMixed = Date.now(); }
   if (P.list.length >= 10 && P.answers.filter(x=>x).length === P.list.length) S.perfect = 1;
   save(); go({name:"result"});
@@ -2155,7 +2160,8 @@ function resultHTML(){
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">${esc(P.title)}</div></div>
     <section class="card" style="text-align:center"><div class="caps">${P.timeUp?"Time's up · ":""}Your score</div><div class="big" style="margin:10px 0"><span class="bigcount">${RM?P.score:0}</span>/${n}</div>
       <div class="muted" style="margin-bottom:10px">${pct(P.score,n)}% · grade ${grade}/10</div>
-      ${ranked?`<span class="pill ${passed?"g":"r"}">${passed?(sc?"👑 Mastered · +150 XP":"Passed · +100 XP"):"Not yet: "+need+"/"+n+" to pass"}</span>`:""}
+      ${ranked?`<span class="pill ${passed?"g":"r"}">${passed?(sc?"👑 Mastered · +150 XP":"Passed"):"Not yet: "+need+"/"+n+" to pass"}</span>`:""}
+      ${!P.feedback ? `<div class="xpwon">+${(P.xpWon||0).toLocaleString("en")} XP <span>for your grade${n < 50 ? ` · ${n}-question test` : ""}</span></div>` : ""}
       ${sc?`<div class="muted" style="margin-top:10px">${passed?"This section is Mastered. Practice it at least once a week to keep it.":"Keep practicing this section. You can retake the check any time while it stays Ready."}</div>`:""}
       <div style="display:flex;gap:10px;justify-content:center;margin-top:20px;flex-wrap:wrap">${P.mode!=="review"?`<button class="btn" ${again}>${sc?(passed?"All sections →":"Practice this section →"):"Try again"}</button>`:`<button class="btn" data-act="mistakes" data-tab="${P.tab||"open"}">Back to ${P.tab==="rev"?"Revised":"Mistakes"} →</button>`}<button class="btn ghost" data-act="home">Home</button></div></section>
     <section class="card"><h3 style="margin-top:0">Review</h3>${rows}</section></div>`;
