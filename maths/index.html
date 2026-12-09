@@ -421,6 +421,7 @@ mark.kw{background:linear-gradient(100deg,rgba(161,235,250,.28),rgba(169,239,253
 .expl .res.g{color:var(--green)} .expl .res.r{color:var(--red)}
 .stuck{display:block;width:100%;margin-top:12px;padding:13px 16px;border-radius:16px;border:1px dashed var(--line);background:transparent;color:var(--muted);font:inherit;font-weight:700;cursor:pointer}
 .stuck:hover{color:var(--text);border-style:solid;background:rgba(255,255,255,.05)}
+.helps{display:flex;flex-wrap:wrap;gap:0 10px} .helps .stuck{flex:1 1 220px;width:auto}
 .expl .res.n{color:var(--text)}
 .howto{margin:10px 0 14px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
 .howto ol{margin:8px 0 0;padding-left:1.4em} .howto li{margin:8px 0;line-height:1.55;overflow-wrap:anywhere}
@@ -1152,7 +1153,7 @@ function migrate(d){
       const near = e => e && e.id === id && Math.abs((e.t || 0) - (rv.t || 0)) < 15000;
       const viaPractice = ((s.histIds || {})[n] || []).some(near) || ((s.secIds || {})[n] || []).some(e => near(e) && e.m && e.m !== "review");
       if (viaPractice){ rv.learned = 1; rv.k = REV_STEPS.length; delete rv.due; } }); }
-  clearKnownMistakes(s);
+  applyKnown(s);
   s.page = {}; s.v = 5; return s;
 }
 let S = migrate(load());
@@ -1203,7 +1204,7 @@ const last20 = n => { const H = (S.hist[n] || []), I = (S.histIds || {})[n] || [
 const lastTen = n => last20(n).map(x => x.ok);
 const PRACT_MIN = 20;   // questions you must have tried in a section before it can count as Practiced
 const stageTried = n => stageOf(n).questions.filter(q => S.q[q.id] && S.q[q.id].s).length;
-const goalMet = n => stageTried(n) >= PRACT_MIN && !topicStats(n).some(t => t.status === "weak");
+const goalMet = n => stageOf(n).questions.filter(q => S.q[q.id] && S.q[q.id].s && !inert(S.q[q.id])).length >= PRACT_MIN && !topicStats(n).some(t => t.status === "weak");
 
 /* ---------- section levels: Practiced → Ready → Mastered (→ Needs review) ---------- */
 // Practiced = at least 20 questions tried here and no weak topic (every topic at 80%+ of all its answers).
@@ -1213,8 +1214,8 @@ const goalMet = n => stageTried(n) >= PRACT_MIN && !topicStats(n).some(t => t.st
 const LV = {cover:0.5, topicTries:2, accN:20, acc:0.8, topicMin:5, topicAcc:0.8, maxMist:5, maxRev:5, checkN:15, checkPass:12, reviewDays:7, reviewDue:5};
 const LV_NAME = {none:"Not started", practiced:"Practiced", ready:"Ready", mastered:"Mastered", review:"Needs review"};
 const LV_ICON = {none:"", practiced:"✓", ready:"★", mastered:"👑", review:"↻"};
-/* "I know this": you can tick a topic, or a whole section, without answering. It gives the ★ (Ready) and the ticks,
-   but no XP, no achievements and no change to success rates: those only come from real answers. */
+/* "I know this": you can tick a topic, or a whole section, without answering. Everything marked counts as seen and right
+   (coverage, success %, ★), and its old mistakes are cleared, but it gives no XP and no achievements. */
 const knownRec = n => (S.known || {})[n];
 const knownTopic = (n, name) => { const k = knownRec(n); return !!(k && (k.all || (k.t && k.t[name]))); };
 const selfReady = n => !!knownRec(n) && sectionChecks(n).ready;
@@ -1222,17 +1223,27 @@ const sectionDone = n => S.completed.includes(n) || selfReady(n);   // for ticks
 /* "I know this" also wipes the old mistakes of what was marked: they go straight to Learned (no XP, success counts them as right) */
 function toLearned(s, id){
   const m = s.mist[id], rv = s.rev[id];
-  if (m !== undefined){ delete s.mist[id]; s.rev[id] = {t:Date.now(), w:(m && m.w) || 1, c:1, k:REV_STEPS.length, learned:1, seen:Date.now()}; s.revTotal = (s.revTotal||0) + 1; return 1; }
+  if (m !== undefined){ delete s.mist[id]; s.rev[id] = {t:Date.now(), w:(m && m.w) || 1, c:1, k:REV_STEPS.length, learned:1, seen:Date.now()}; return 1; }
   if (rv && !rv.learned){ rv.learned = 1; rv.k = REV_STEPS.length; delete rv.due; return 1; }
   return 0;
 }
-/* every marked section/topic: anything missed BEFORE it was marked is cleared (also covers marks made earlier or on another device) */
-function clearKnownMistakes(s){
-  let n = 0;
+/* every marked section/topic: each of its questions counts as seen and right, and anything missed BEFORE it was marked is
+   cleared (also covers marks made earlier or on another device). A miss made after marking is a real one and stays. */
+function inert(r){ return !!(r && r.kn && r.s <= (r.k||0)); }   // only exists because of "I know this": never earns XP or awards
+function applyKnown(s){
   Object.entries(s.known || {}).forEach(([sec, k]) => { const st = STAGES.find(x => x.stage === +sec); if (!st || !k) return;
+    const marked = {};
     st.questions.concat(MOCK.filter(q => q.stage === +sec)).forEach(q => { const at = k.all || (k.t && k.t[q.topic]); if (!at) return;
-      const e = s.mist[q.id] || s.rev[q.id]; if (e && (e.t || 0) <= at) n += toLearned(s, q.id); }); });
-  return n;
+      const e = s.mist[q.id] || s.rev[q.id]; if (e && (e.t || 0) <= at) toLearned(s, q.id);
+      if (s.mist[q.id]) return;
+      marked[q.id] = at;
+      const r = s.q[q.id];
+      if (!r) s.q[q.id] = {s:1, c:1, w:0, st:1, last:0, k:1, kn:1, kt:at};
+      else if (r.kt !== at){ r.c += r.w; r.w = 0; r.st = Math.max(r.st || 0, 1); r.kt = at; } });
+    // the answer strips (last 20 and recent answers) must say the same
+    [[(s.hist || {})[sec], (s.histIds || {})[sec]], [(s.secLog || {})[sec], (s.secIds || {})[sec]]].forEach(([H, I]) => { if (!H) return;
+      const off = H.length - (I || []).length;
+      H.forEach((v, i) => { const e = (I || [])[i - off]; if (e ? marked[e.id] && (e.t || 0) <= marked[e.id] : k.all) H[i] = true; }); }); });
 }
 function setKnown(n, name, on){   // name null = the whole section
   S.known = S.known || {};
@@ -1244,14 +1255,16 @@ function setKnown(n, name, on){   // name null = the whole section
     if (names.every(x => t[x])) S.known[n] = {all:Date.now()}; else if (Object.keys(t).length) S.known[n] = {t}; else delete S.known[n];
   }
   let cleared = 0;
-  if (on) secQs(n).forEach(q => { if (name == null || q.topic === name) cleared += toLearned(S, q.id); });
+  const picked = secQs(n).filter(q => name == null || q.topic === name);
+  if (on){ picked.forEach(q => { cleared += toLearned(S, q.id); }); applyKnown(S); }
+  else picked.forEach(q => { if (inert(S.q[q.id])) delete S.q[q.id]; });
   save(); return cleared;
 }
 function sectionChecks(n, real){   // real = ignore the "I know this" marks (XP and the earned Ready use this)
   const skip = q => !real && knownTopic(n, q.topic), all = !real && !!(knownRec(n) || {}).all;
   const st = stageOf(n), qs = st.questions, topics = {};
   let seen = 0;
-  qs.forEach(q => { const r = S.q[q.id], t = topics[q.topic] = topics[q.topic] || {tries:0, c:0, w:0};
+  qs.forEach(q => { const r = real && inert(S.q[q.id]) ? null : S.q[q.id], t = topics[q.topic] = topics[q.topic] || {tries:0, c:0, w:0};
     if (r || skip(q)) seen++;
     if (r){ t.tries += r.s; t.c += r.c; t.w += r.w; } });
   const tNames = Object.keys(topics), thin = tNames.filter(k => topics[k].tries < LV.topicTries && !(!real && knownTopic(n, k)));
@@ -1340,7 +1353,7 @@ function openTopics(n){
     <div class="tplist">${ts.map(t => { const k = knownTopic(n, t.name); return `<div class="tprow st-${k ? "ok" : t.status}">
       <span class="tpdot"></span>
       <div class="tpmain"><b>${esc(t.name)}</b><span>${t.pct == null ? "No answers yet" : `${t.pct}% right · ${t.answers} answer${t.answers===1?"":"s"} in total`} · ${t.seen}/${t.qs.length} questions seen · <em>${k ? "Marked as known" : lbl[t.status]}</em></span></div>
-      <button class="btn ghost sm" data-act="know" data-stage="${n}" data-topic="${esc(t.name)}" data-on="${k?0:1}" title="${k?"Take the mark off":"Tick this topic without answering (no XP)"}">${k?"✓ Known · Undo":"I know this"}</button>
+      <button class="btn ghost sm" data-act="know" data-stage="${n}" data-topic="${esc(t.name)}" data-on="${k?0:1}" title="${k?"Take the mark off":"Count every question in this topic as seen and right (no XP)"}">${k?"✓ Known · Undo":"I know this"}</button>
       <button class="btn ${t.status==="weak"?"":"ghost"} sm" data-act="topicPractice" data-stage="${n}" data-topic="${esc(t.name)}">Practice</button></div>`; }).join("")}</div>
   </div></div>`;
   bindModal();
@@ -1539,7 +1552,7 @@ function countUp(el, to, ms){
 function shakeEl(el){ if (!el || RM) return; el.classList.remove("fx-shake"); void el.offsetWidth; el.classList.add("fx-shake"); }
 
 /* ---------- achievements ---------- */
-const answeredTotal = () => { let n = 0; Object.values(S.q).forEach(r => n += r.s); return n; };
+const answeredTotal = () => { let n = 0; Object.values(S.q).forEach(r => n += r.s - (r.k||0)); return n; };   // skips (r.k) are not answers
 const daysStudied = () => Object.keys(S.days).filter(k => S.days[k].r + S.days[k].w > 0).length;
 const midStages = () => BLOCKS[0].stages, cpPassed = k => !!(S.cp[k] && S.cp[k].passed);
 const ACH = [
@@ -2145,7 +2158,7 @@ function resetSection(n){
 const qtopActs = () => P && P.mode === "stage" ? `<span class="qacts">${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Mastery check</button>`:""}${knowBtn(P.stage)}${resetSecBtn(P.stage)}</span>` : "";
 const knowBtn = n => (knownRec(n) || {}).all
   ? `<button class="btn ghost sm" data-act="know" data-stage="${n}" data-on="0" title="Take the mark off this section">✓ Marked as known · Undo</button>`
-  : sectionLevel(n) === "mastered" ? "" : `<button class="btn ghost sm" data-act="know" data-stage="${n}" data-on="1" title="Give this section its ★ without answering (no XP)">★ I know this</button>`;
+  : sectionLevel(n) === "mastered" ? "" : `<button class="btn ghost sm" data-act="know" data-stage="${n}" data-on="1" title="Count every question here as seen and right (no XP)">★ I know this</button>`;
 const resetSecBtn = (n, cls) => `<button class="btn ghost sm ${cls||""}" data-act="secreset" data-stage="${n}" title="Clear this section's answers, success rate, mistakes and level">↺ Reset section</button>`;
 function quizTop(){
   if (P.mode === "stage"){
@@ -2173,9 +2186,11 @@ function quizHTML(){
     return `<button class="${cls}" data-act="ans" data-oi="${oi}" ${answered?"disabled":""}><span class="k">${pos+1}</span><span>${esc(q.options[oi])}</span></button>`; }).join("");
   const ok = answered && c.picked === q.answer;
   const how = STEPS[q.id];                          // exercises only; never offered in timed tests
-  const howBtn = !how || examMode || (answered && c.showSteps) ? "" : answered ? `<button class="stuck" data-act="showsteps">📖 Show me step by step</button>` : `<button class="stuck" data-act="giveup">🤷 I don't know how to do this</button>`;
+  const stuckBtn = !how || examMode || (answered && c.showSteps) ? "" : answered ? `<button class="stuck" data-act="showsteps">📖 Show me step by step</button>` : `<button class="stuck" data-act="giveup">🤷 I don't know how to do this</button>`;
+  const skipBtn = examMode || answered ? "" : `<button class="stuck" data-act="skip" title="Counts as right, no XP">⏭ Skip · I know this</button>`;
+  const howBtn = stuckBtn || skipBtn ? `<div class="helps">${skipBtn}${stuckBtn}</div>` : "";
   const howto = how && c.showSteps ? `<div class="howto"><div class="caps">How to do it, step by step</div><ol>${how.map(x => `<li>${md(x)}</li>`).join("")}</ol></div>` : "";
-  const expl = answered ? `<div class="expl"><div class="res ${ok?"g":c.gaveUp?"n":"r"}">${ok?"✓ Correct":(c.gaveUp?"💡 No problem. The answer is: ":"✗ Not quite. The answer is: ")+esc(q.options[q.answer])}</div>${howto}<div>${md(whyText(q))}</div><div class="src">Source: ${esc(q.source)}</div>${ok && !c.guessed ? `<button class="moved guess" data-act="guess" title="Shortcut: G">I guessed 🤞</button>` : ""}${c.moved==="up"?`<span class="moved up">🩹 Fixed! Moved to Revised · back in ${REV_STEPS[0]} day</span>`:c.moved==="learned"?`<span class="moved up">🎓 Learned ✓</span>`:c.moved==="fixed"?`<span class="moved up">🎓 Mistake fixed · straight to Learned ✓</span>`:c.moved==="step"?`<span class="moved up">✓ Next review in ${REV_STEPS[S.rev[q.id].k]} days</span>`:c.guessed?`<span class="moved down">🤞 Marked as guessed · added to Mistakes</span>`:c.moved==="down"?`<span class="moved down">↺ Back to your mistakes</span>`:(!ok?`<span class="moved down">${c.gaveUp?"↺ Saved to Mistakes to try again":"✗ Added to Mistakes"} · ${esc(stageOf(q.stage)?stageOf(q.stage).short:"")}</span>`:"")}${(S.notes||[]).some(n=>n.qid===q.id)?`<span class="savenote done">✓ In your notebook</span>`:`<button class="savenote" data-act="noteq">✎ Save to notebook</button>`}</div>` : "";
+  const expl = answered ? `<div class="expl"><div class="res ${ok?"g":c.gaveUp?"n":"r"}">${c.skipped?"⏭ Skipped, counted as right: "+esc(q.options[q.answer]):ok?"✓ Correct":(c.gaveUp?"💡 No problem. The answer is: ":"✗ Not quite. The answer is: ")+esc(q.options[q.answer])}</div>${howto}<div>${md(whyText(q))}</div><div class="src">Source: ${esc(q.source)}</div>${ok && !c.guessed && !c.skipped ? `<button class="moved guess" data-act="guess" title="Shortcut: G">I guessed 🤞</button>` : ""}${c.moved==="up"?`<span class="moved up">🩹 Fixed! Moved to Revised · back in ${REV_STEPS[0]} day</span>`:c.moved==="learned"?`<span class="moved up">🎓 Learned ✓</span>`:c.moved==="fixed"?`<span class="moved up">🎓 Mistake fixed · straight to Learned ✓</span>`:c.moved==="step"?`<span class="moved up">✓ Next review in ${REV_STEPS[S.rev[q.id].k]} days</span>`:c.guessed?`<span class="moved down">🤞 Marked as guessed · added to Mistakes</span>`:c.moved==="down"?`<span class="moved down">↺ Back to your mistakes</span>`:(!ok?`<span class="moved down">${c.gaveUp?"↺ Saved to Mistakes to try again":"✗ Added to Mistakes"} · ${esc(stageOf(q.stage)?stageOf(q.stage).short:"")}</span>`:"")}${(S.notes||[]).some(n=>n.qid===q.id)?`<span class="savenote done">✓ In your notebook</span>`:`<button class="savenote" data-act="noteq">✎ Save to notebook</button>`}</div>` : "";
   let buttons = "";
   if (examMode){
     const last = P.i === P.list.length - 1;
@@ -2255,6 +2270,31 @@ function answer(oi){
   levelCheck(lvl0); checkAch(); save(); render(true);
   if (ok && !party) scheduleAuto(autoMs());
 }
+/* Skip: "I know this" for one question. It counts as right and clears its old mistake, but gives no XP, streak or daily count. */
+function skipQuestion(){
+  const c = P && P.cur; if (!c || c.picked !== null || (V.name === "quiz" && !P.feedback)) return;
+  cancelAuto(); const q = c.q, now = Date.now();
+  S.tick++; const r = S.q[q.id] || {s:0,c:0,w:0,st:0,last:0}; r.s++; r.c++; r.k = (r.k||0) + 1; r.last = S.tick; S.q[q.id] = r;
+  toLearned(S, q.id);
+  if (q.stage){
+    const L = S.secLog[q.stage] = S.secLog[q.stage] || []; L.push(true); if (L.length > 30) L.splice(0, L.length - 30);
+    S.secIds = S.secIds || {}; const I = S.secIds[q.stage] = S.secIds[q.stage] || []; I.push({id:q.id, m:P.mode || "", t:now}); if (I.length > L.length) I.splice(0, I.length - L.length);
+    S.secLast[q.stage] = now;
+  }
+  if (P.mode === "stage"){
+    S.lastStage = P.stage;
+    const H = S.hist[P.stage] = S.hist[P.stage] || []; H.push(true); if (H.length > 50) H.splice(0, H.length - 50);
+    S.histIds = S.histIds || {}; const HI = S.histIds[P.stage] = S.histIds[P.stage] || []; HI.push({id:q.id, t:now}); if (HI.length > H.length) HI.splice(0, HI.length - H.length);
+  } else if (P.mode === "pairs"){ P.n++; P.right++; }
+  else if (P.answers){ P.answers[P.i] = true; P.skipped = true; }
+  // a section can be ticked off by skipping, but a skip never pays the XP for it
+  if (q.stage && stageOf(q.stage)){
+    if (goalMet(q.stage) && !S.completed.includes(q.stage)) S.completed.push(q.stage);
+    if (updateReady(q.stage)) setTimeout(() => toast("★ " + stageOf(q.stage).short + " ticked off"), 300);
+  }
+  c.picked = q.answer; c.skipped = true; save(); lbPush();
+  next(); toast("⏭ Skipped · counted as right");
+}
 /* "I don't know how to do this": counts as a miss (so it comes back in Mistakes), shows the answer and the steps */
 function giveUp(){
   const c = P && P.cur; if (!c || c.picked !== null || (V.name === "quiz" && !P.feedback)) return;
@@ -2264,7 +2304,7 @@ function showSteps(){ if (!P || !P.cur) return; cancelAuto(); P.cur.showSteps = 
 function showHowTo(){ const el = document.querySelector(".expl"); if (el) window.scrollTo({top: el.getBoundingClientRect().top + scrollY - 90, behavior: RM ? "auto" : "smooth"}); }
 function guessed(){
   cancelAuto();
-  const c = P && P.cur; if (!c || c.picked === null || c.picked !== c.q.answer || c.guessed) return;
+  const c = P && P.cur; if (!c || c.picked === null || c.picked !== c.q.answer || c.guessed || c.skipped) return;
   if (V.name === "quiz" && !P.feedback) return;
   const q = c.q, r = S.q[q.id]; if (r){ r.st = 0; r.c = Math.max(0, r.c - 1); r.w++; }
   const L = S.secLog[q.stage]; if (L && L.length){ const I = (S.secIds || {})[q.stage] || [], off = L.length - I.length;
@@ -2348,7 +2388,7 @@ function finishList(timeUp){
   if (key){ const cp = S.cp[key] || {}; cp.best = Math.max(cp.best||0, P.score); cp.last = P.score; if (passed) cp.passed = true; S.cp[key] = cp;
   }
   if (P.mode === "mixed"){ S.plan = S.plan || {}; S.plan.lastMixed = Date.now(); }
-  if (P.list.length >= 10 && P.answers.filter(x=>x).length === P.list.length) S.perfect = 1;
+  if (!P.skipped && P.list.length >= 10 && P.answers.filter(x=>x).length === P.list.length) S.perfect = 1;
   save(); go({name:"result"});
   setTimeout(() => { levelCheck(lvl0); checkAch(); header(); }, 700);
   countUp(document.querySelector(".bigcount"), P.score, 900);
@@ -2395,7 +2435,7 @@ function mistakesHTML(){
   const groups = shown.map(s => `<div class="mgroup"><div class="gh"><span class="sw" style="background:${stageColor(s.stage)}"></span><h3>${esc(s.short)} <span class="faint">· ${esc(s.title)} (${bySec[s.stage].length})</span></h3>${nTodo(s.stage) ? `<button class="btn ghost sm" data-act="review" data-tab="${tab}" data-stage="${s.stage}">${tab==="rev"?"Review "+nTodo(s.stage):"Retry section"} →</button>` : `<span class="faint" style="font-size:.85em">All learned ✓</span>`}</div>${tab === "rev" ? revGroups(bySec[s.stage], item) : bySec[s.stage].sort((x,y)=>((src[y]||{}).t||0)-((src[x]||{}).t||0)).map(item).join("")}</div>`).join("");
   const empty = tab === "rev"
     ? `<div class="empty"><span class="e">🩹</span>No revised mistakes yet.<br>Get a mistake right once and it lands here, so you can keep it sharp.</div>`
-    : `<div class="empty"><span class="e">${S.revTotal ? "🎉" : "🌱"}</span>${S.revTotal ? "No open mistakes. Every one is fixed!" : "Nothing here yet. Questions you get wrong will show up here, sorted by section."}</div>`;
+    : `<div class="empty"><span class="e">${S.revTotal || learnedCount() ? "🎉" : "🌱"}</span>${S.revTotal || learnedCount() ? "No open mistakes. Every one is fixed!" : "Nothing here yet. Questions you get wrong will show up here, sorted by section."}</div>`;
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Mistakes → mastery</div></div>
     <div><h1 class="lt" style="margin-bottom:4px">Turn every mistake <span class="gt">into a win</span></h1><div class="muted">A wrong answer lands in <b style="color:var(--red)">Mistakes</b>. Get it right once and it moves to <b style="color:var(--green)">Revised</b>, and comes back the next day. Get it right again and it's <b>Learned</b>; miss it and it goes back to Mistakes.</div></div>
     <div class="mfun"><div class="st open" data-act="mtab" data-tab="open" role="button" tabindex="0"><b>${mistakeCount()}</b><span>Open mistakes</span></div><span class="arr">→</span>
@@ -2464,7 +2504,7 @@ function statsHTML(){
       <div class="tile"><div class="k">This week</div><div class="v">${fmtMin(weekSec)}</div><div class="s">${wkR+wkW} answers · ${pct(wkR,wkR+wkW)}% right</div></div>
       <div class="tile"><div class="k">Total study time</div><div class="v">${fmtMin(Object.keys(S.time).reduce((t, k) => t + dayTotal(k), 0))}</div><div class="s">${(n => `${n} day${n === 1 ? "" : "s"} studied`)(Object.keys(S.time).filter(k => dayTotal(k) > 0).length)}</div></div>
       <div class="tile"><div class="k">Accuracy</div><div class="v" style="color:${acc>=80?"var(--green)":acc>=60?"var(--accent-2)":total?"var(--red)":"var(--text)"}">${total?acc+"%":"—"}</div><div class="s">all time</div></div>
-      <div class="tile"><div class="k">Answered</div><div class="v">${total}</div><div class="s"><span style="color:var(--green)">${right} right</span> · <span style="color:var(--red)">${wrong} wrong</span></div></div>
+      <div class="tile"><div class="k">Answered</div><div class="v">${answeredTotal()}</div><div class="s"><span style="color:var(--green)">${right} right</span> · <span style="color:var(--red)">${wrong} wrong</span>${total > answeredTotal() ? ` · incl. ${total - answeredTotal()} marked as known` : ""}</div></div>
     </div>
     <section class="card"><div class="chead"><h3>This week, hour by hour</h3><span class="muted" style="font-size:.85em">0:00–24:00 · ${allDays} day${allDays===1?"":"s"} studied in total</span></div>
       <div class="hours"><div class="hgrid">${grid}</div></div>
@@ -2590,6 +2630,7 @@ function act(el){
   else if (a === "next") next();
   else if (a === "guess") guessed();
   else if (a === "giveup") giveUp();
+  else if (a === "skip") skipQuestion();
   else if (a === "showsteps") showSteps();
   else if (a === "today") startToday();
   else if (a === "noteq"){ addQuestionNote(); render(true); }
