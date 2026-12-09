@@ -2347,7 +2347,7 @@ function openSettings(){
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" data-act="copyExport">Copy</button><button class="btn ghost" data-act="importText">Import text</button></div>
       ${storageOK ? "" : `<div class="warn">Browser storage is blocked here, so progress only lasts for this visit. Export a backup before closing.</div>`}</div>
     ${CLOUD.user ? `<div class="row"><div>Account<div class="faint" style="font-size:.8em">Signed in as ${esc(CLOUD.user.email)} · progress syncs to every device</div></div><button class="btn ghost" data-act="signOut">Sign out</button></div>` : ""}
-    ${CLOUD.user ? `<div class="row"><div>Leaderboard name<div class="faint" style="font-size:.8em">Shown to everyone signed in to this trainer</div></div><div class="lbname"><input id="lbNameIn" maxlength="40" value="${esc(lbName())}" aria-label="Leaderboard name"><button class="btn ghost sm" data-act="lbSaveName">Save</button></div></div>
+    ${CLOUD.user ? `<div class="row"><div>Leaderboard name<div class="faint" style="font-size:.8em">Shown to everyone signed in; the same name is used in all trainers</div></div><div class="lbname"><input id="lbNameIn" maxlength="40" value="${esc(lbName())}" aria-label="Leaderboard name"><button class="btn ghost sm" data-act="lbSaveName">Save</button></div></div>
     <div class="row"><div>Show me on the leaderboard<div class="faint" style="font-size:.8em">Turn off to hide your name, XP and streak from others</div></div><button class="switch ${S.settings.lbHide?"":"on"}" data-act="lbToggle" aria-label="Show me on the leaderboard"><i></i></button></div>` : ""}
     <div class="row"><div>Reset all progress<div class="faint" style="font-size:.8em">XP, study time, history, mistakes and completed stages</div></div><button class="btn danger" data-act="reset">Reset…</button></div>
   </div></div>`;
@@ -2367,7 +2367,7 @@ function bindModal(){
     else if (a === "topicPractice"){ closeModal(); startTopic(+el.dataset.stage, el.dataset.topic); }
     else if (a === "toggleAutoNext"){ S.settings.autoNext = !S.settings.autoNext; save(); if (!S.settings.autoNext) cancelAuto(); openSettings(); toast(S.settings.autoNext ? "Auto-advance on" : "Auto-advance off"); }
     else if (a === "lbToggle"){ S.settings.lbHide = !S.settings.lbHide; save(); lbPush(); openSettings(); toast(S.settings.lbHide ? "Hidden from the leaderboard" : "You're on the leaderboard"); }
-    else if (a === "lbSaveName"){ const v = ($("#lbNameIn").value || "").replace(/\s+/g, " ").trim().slice(0, 40); S.settings.lbName = v; save(); lbPush(); openSettings(); toast("Leaderboard name saved"); }
+    else if (a === "lbSaveName"){ const v = ($("#lbNameIn").value || "").replace(/\s+/g, " ").trim().slice(0, 40); S.settings.lbName = v; S.settings.lbNameAt = Date.now(); save(); lbPush(); profRef().set({lbName: v, at: S.settings.lbNameAt}).catch(() => {}); openSettings(); toast("Leaderboard name saved"); }
     else if (a === "toggleShuffle"){ S.settings.shuffle = !S.settings.shuffle; save(); openSettings(); }
     else if (a === "autoSpeed"){ S.settings.autoSpeed = el.dataset.s; save(); openSettings(); }
     else if (a === "font"){ S.settings.font = el.dataset.f; save(); header(); openSettings(); }
@@ -2692,7 +2692,7 @@ function adopt(state){
   if (V.name === "quiz" || V.name === "practice") return;   // never pull someone out of a question they're answering
   P = null; quietRender();
 }
-async function cloudPull(first){
+async function cloudPull0(first){
   let snap; try { snap = await progRef().get(); } catch(e){ console.warn("cloud load failed", e && e.code); if (first) toast("Couldn't load your cloud progress; using this device's copy"); return; }
   const cloud = snap.exists ? (() => { try { return JSON.parse(snap.data().state); } catch(e){ return null; } })() : null;
   const uid = CLOUD.user.uid;
@@ -2703,6 +2703,17 @@ async function cloudPull(first){
   else if ((S.savedAt || 0) > (cloud.savedAt || 0)) cloudPush(true);
   lbPush();
 }
+/* shared leaderboard name: one small document per student, read by every trainer, so the name is set once */
+const profRef = () => CLOUD.db.collection("progress").doc(CLOUD.user.uid).collection("courses").doc("_profile");
+async function nameSync(){
+  try {
+    const snap = await profRef().get(), p = snap.exists ? snap.data() : null;
+    const mine = (S.settings.lbName || "").trim(), mineAt = S.settings.lbNameAt || 0;
+    if (p && p.lbName && (p.at || 0) > mineAt && p.lbName !== mine){ S.settings.lbName = p.lbName; S.settings.lbNameAt = p.at || 0; save(); lbPush(); }
+    else if (mine && (!p || !p.lbName || mineAt > (p.at || 0))){ const at = mineAt || Date.now(); S.settings.lbNameAt = at; save(); await profRef().set({lbName: mine, at}); }
+  } catch(e){ console.warn("name sync failed", e && e.code); }
+}
+async function cloudPull(first){ await cloudPull0(first); await nameSync(); }
 function signOut(){
   if (!CLOUD.auth) return;
   cloudPush(true);
