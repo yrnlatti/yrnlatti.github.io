@@ -897,7 +897,8 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .lvc u{grid-column:2;text-decoration:none;font-size:.85em;font-weight:700;color:var(--accent-2);margin-top:2px}
 .card.topics{width:min(620px,100%);max-height:min(86vh,760px);overflow:auto}
 .tplist{display:flex;flex-direction:column;gap:8px}
-.tprow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--glass-2);border:1px solid var(--line)}
+.tprow{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:var(--glass-2);border:1px solid var(--line)}
+.tprow .tpmain{flex:1 1 200px}
 .tprow .tpdot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--faint)}
 .tprow.st-weak{border-color:rgba(251,113,133,.45);background:rgba(251,113,133,.06)} .tprow.st-weak .tpdot{background:var(--red)}
 .tprow.st-ok .tpdot{background:var(--green)}
@@ -1123,7 +1124,7 @@ function save(){
   if (CLOUD_HOOK) CLOUD_HOOK();
 }
 function fresh(){
-  return {v:5, plan:{lastMixed:null, since:null}, xp:0, tick:0, q:{}, hist:{}, completed:[], secLog:{}, secLast:{}, readyAt:{}, mastered:{}, mist:{}, rev:{}, revTotal:0, ach:{}, streak:0, best:0, last:0, cp:{}, time:{}, days:{},
+  return {v:5, plan:{lastMixed:null, since:null}, xp:0, tick:0, q:{}, hist:{}, completed:[], secLog:{}, secLast:{}, readyAt:{}, mastered:{}, known:{}, mist:{}, rev:{}, revTotal:0, ach:{}, streak:0, best:0, last:0, cp:{}, time:{}, days:{},
           settings:{shuffle:true, font:"m", autoNext:false}, notes:[], sel:Object.fromEntries(BLOCKS.map(b => [b.key, b.stages[0]]))};
 }
 function migrate(d){
@@ -1204,16 +1205,35 @@ const goalMet = n => stageTried(n) >= PRACT_MIN && !topicStats(n).some(t => t.st
 const LV = {cover:0.5, topicTries:2, accN:20, acc:0.8, topicMin:5, topicAcc:0.8, maxMist:5, maxRev:5, checkN:15, checkPass:12, reviewDays:7, reviewDue:5};
 const LV_NAME = {none:"Not started", practiced:"Practiced", ready:"Ready", mastered:"Mastered", review:"Needs review"};
 const LV_ICON = {none:"", practiced:"✓", ready:"★", mastered:"👑", review:"↻"};
-function sectionChecks(n){
+/* "I know this": you can tick a topic, or a whole section, without answering. It gives the ★ (Ready) and the ticks,
+   but no XP, no achievements and no change to success rates: those only come from real answers. */
+const knownRec = n => (S.known || {})[n];
+const knownTopic = (n, name) => { const k = knownRec(n); return !!(k && (k.all || (k.t && k.t[name]))); };
+const selfReady = n => !!knownRec(n) && sectionChecks(n).ready;
+const sectionDone = n => S.completed.includes(n) || selfReady(n);   // for ticks and counts; achievements use S.completed only
+function setKnown(n, name, on){   // name null = the whole section
+  S.known = S.known || {};
+  const names = [...new Set(stageOf(n).questions.map(q => q.topic))];
+  if (name == null){ if (on) S.known[n] = {all:Date.now()}; else delete S.known[n]; }
+  else {
+    const k = S.known[n] || {}, t = k.all ? Object.fromEntries(names.map(x => [x, k.all])) : Object.assign({}, k.t);
+    if (on) t[name] = Date.now(); else delete t[name];
+    if (names.every(x => t[x])) S.known[n] = {all:Date.now()}; else if (Object.keys(t).length) S.known[n] = {t}; else delete S.known[n];
+  }
+  save();
+}
+function sectionChecks(n, real){   // real = ignore the "I know this" marks (XP and the earned Ready use this)
+  const skip = q => !real && knownTopic(n, q.topic), all = !real && !!(knownRec(n) || {}).all;
   const st = stageOf(n), qs = st.questions, topics = {};
   let seen = 0;
   qs.forEach(q => { const r = S.q[q.id], t = topics[q.topic] = topics[q.topic] || {tries:0, c:0, w:0};
-    if (r){ seen++; t.tries += r.s; t.c += r.c; t.w += r.w; } });
-  const tNames = Object.keys(topics), thin = tNames.filter(k => topics[k].tries < LV.topicTries);
+    if (r || skip(q)) seen++;
+    if (r){ t.tries += r.s; t.c += r.c; t.w += r.w; } });
+  const tNames = Object.keys(topics), thin = tNames.filter(k => topics[k].tries < LV.topicTries && !(!real && knownTopic(n, k)));
   const log = lastTen(n), right = log.filter(x => x).length;
-  const weak = topicStats(n).filter(t => t.status === "weak").map(t => t.name);   // same rule as the Topics panel
-  const mist = Object.keys(S.mist).filter(id => QBY[id] && QBY[id].stage === n).length;
-  const revising = Object.keys(S.rev).filter(id => QBY[id] && QBY[id].stage === n && !S.rev[id].learned).length;
+  const weak = topicStats(n).filter(t => t.status === "weak" && !(!real && knownTopic(n, t.name))).map(t => t.name);   // same rule as the Topics panel
+  const mist = Object.keys(S.mist).filter(id => QBY[id] && QBY[id].stage === n && !skip(QBY[id])).length;
+  const revising = Object.keys(S.rev).filter(id => QBY[id] && QBY[id].stage === n && !S.rev[id].learned && !skip(QBY[id])).length;
   const needSeen = Math.ceil(LV.cover * qs.length);
   const checks = [
     {k:"cover", ok: seen >= needSeen && !thin.length, label:"Coverage",
@@ -1224,6 +1244,7 @@ function sectionChecks(n){
     {k:"mist", ok: seen > 0 && mist <= LV.maxMist && revising <= LV.maxRev, label:"Mistakes", detail: !seen ? "no answers yet" : `${mist} open · ${revising} revising (max ${LV.maxMist} each)`},
     {k:"guess", ok: true, label:"Guesses count as wrong", detail:"applied"}
   ];
+  if (all) checks.forEach(c => { if (c.k !== "guess"){ c.ok = true; c.detail = "you marked this as known"; } });
   return {checks, ready: checks.every(c => c.ok), seen, total: qs.length};
 }
 function revisedDueIn(n){ return Object.keys(S.rev).filter(id => QBY[id] && QBY[id].stage === n && revDue(id)).length; }
@@ -1233,7 +1254,7 @@ function sectionLevel(n){
     const idle = (Date.now() - (S.secLast[n] || 0)) / DAY_MS;
     return (m.rv || idle >= LV.reviewDays || revisedDueIn(n) > LV.reviewDue) ? "review" : "mastered";
   }
-  if (S.readyAt[n]) return "ready";
+  if (S.readyAt[n] || selfReady(n)) return "ready";
   return S.completed.includes(n) ? "practiced" : "none";
 }
 const isReadyPlus = n => ["ready","mastered","review"].includes(sectionLevel(n));
@@ -1250,7 +1271,7 @@ function reviewTrack(n, correct){
 /* keep readyAt in sync after answers; returns true when a section just became Ready */
 function updateReady(n){
   if (!n || !stageOf(n)) return false;
-  const ok = sectionChecks(n).ready;
+  const ok = sectionChecks(n, true).ready;
   if (ok && !S.readyAt[n]){ S.readyAt[n] = Date.now(); return true; }
   if (!ok && S.readyAt[n] && !S.mastered[n]) delete S.readyAt[n];
   return false;
@@ -1284,22 +1305,24 @@ function openLast20(n){
   bindModal();
 }
 function openTopics(n){
-  const st = stageOf(n), ts = topicStats(n), weak = ts.filter(t => t.status === "weak"), weakQ = weak.reduce((a, t) => a + t.qs.length, 0);
+  const st = stageOf(n), ts = topicStats(n), weak = ts.filter(t => t.status === "weak" && !knownTopic(n, t.name)), weakQ = weak.reduce((a, t) => a + t.qs.length, 0);
   const lbl = {weak:"Weak", new:"Not enough answers", ok:"OK"};
   $("#modalRoot").innerHTML = `<div class="modal" data-act="closeModal"><div class="card topics" onclick="event.stopPropagation()" role="dialog" aria-label="Topics">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:1.2em">Topics in ${esc(st.short)}</h2><button class="round" data-act="closeModal" aria-label="Close">✕</button></div>
     <p class="muted" style="margin:8px 0 14px;font-size:.9em">A topic is <b style="color:var(--red)">weak</b> when fewer than ${Math.round(LV.topicAcc*100)}% of all your answers in it are right (after at least ${LV.topicMin} answers). One wrong answer won't make it weak; practice it and every right answer pulls it back up to green.</p>
     ${weak.length ? `<button class="btn" style="width:100%;justify-content:center;margin-bottom:12px" data-act="topicPractice" data-stage="${n}" data-topic="__weak">Practice all ${weak.length} weak topic${weak.length===1?"":"s"} →</button>` : `<div class="tp-allok">✓ No weak topics in this section</div>`}
-    <div class="tplist">${ts.map(t => `<div class="tprow st-${t.status}">
+    <div style="display:flex;justify-content:flex-end;margin:0 0 12px">${knowBtn(n)}</div>
+    <div class="tplist">${ts.map(t => { const k = knownTopic(n, t.name); return `<div class="tprow st-${k ? "ok" : t.status}">
       <span class="tpdot"></span>
-      <div class="tpmain"><b>${esc(t.name)}</b><span>${t.pct == null ? "No answers yet" : `${t.pct}% right · ${t.answers} answer${t.answers===1?"":"s"} in total`} · ${t.seen}/${t.qs.length} questions seen · <em>${lbl[t.status]}</em></span></div>
-      <button class="btn ${t.status==="weak"?"":"ghost"} sm" data-act="topicPractice" data-stage="${n}" data-topic="${esc(t.name)}">Practice</button></div>`).join("")}</div>
+      <div class="tpmain"><b>${esc(t.name)}</b><span>${t.pct == null ? "No answers yet" : `${t.pct}% right · ${t.answers} answer${t.answers===1?"":"s"} in total`} · ${t.seen}/${t.qs.length} questions seen · <em>${k ? "Marked as known" : lbl[t.status]}</em></span></div>
+      <button class="btn ghost sm" data-act="know" data-stage="${n}" data-topic="${esc(t.name)}" data-on="${k?0:1}" title="${k?"Take the mark off":"Tick this topic without answering (no XP)"}">${k?"✓ Known · Undo":"I know this"}</button>
+      <button class="btn ${t.status==="weak"?"":"ghost"} sm" data-act="topicPractice" data-stage="${n}" data-topic="${esc(t.name)}">Practice</button></div>`; }).join("")}</div>
   </div></div>`;
   bindModal();
 }
 function startTopic(n, topic){
   const ts = topicStats(n);
-  const pool = topic === "__weak" ? ts.filter(t => t.status === "weak").flatMap(t => t.qs) : ((ts.find(t => t.name === topic) || {}).qs || []);
+  const pool = topic === "__weak" ? ts.filter(t => t.status === "weak" && !knownTopic(n, t.name)).flatMap(t => t.qs) : ((ts.find(t => t.name === topic) || {}).qs || []);
   if (!pool.length){ toast("Nothing to practice here"); return; }
   const title = topic === "__weak" ? "Weak topics · " + stageOf(n).short : "Topic · " + topic;
   startList("topic", weightedSample(pool, Math.min(15, pool.length)), {title, feedback:true, topicStage:n, topicName:topic});
@@ -1505,7 +1528,7 @@ const ACH = [
   {id:"l1",      e:"📖", n:"Section cleared",   d:"Reach Practiced in a section",   p:() => [S.completed.length, 1]},
   {id:"l5",      e:"🗺️", n:"Explorer",          d:"Complete 5 sections",                     p:() => [S.completed.length, 5]},
   {id:"mid",     e:"🎓", n:"Midterm ready",     d:"Complete every midterm section",          p:() => [midStages().filter(n => S.completed.includes(n)).length, midStages().length]},
-  {id:"ready1",  e:"⭐", n:"Exam-ready",        d:"Get a section to Ready (all five checks)", p:() => [STAGES.filter(s => isReadyPlus(s.stage)).length, 1]},
+  {id:"ready1",  e:"⭐", n:"Exam-ready",        d:"Get a section to Ready (all five checks)", p:() => [STAGES.filter(s => S.readyAt[s.stage] || S.mastered[s.stage]).length, 1]},
   {id:"master1", e:"💎", n:"Mastered",          d:"Pass a 15-question mastery check (12/15)", p:() => [Object.keys(S.mastered).length, 1]},
   {id:"master5", e:"🏛️", n:"Five crowns",       d:"Master 5 sections",                       p:() => [Object.keys(S.mastered).length, 5]},
   {id:"all",     e:"👑", n:"Full house",        d:"Complete every section of the course",    p:() => [S.completed.length, STAGES.length]},
@@ -1666,7 +1689,7 @@ function lbPush(){
   const row = {name: lbName(), xp: Math.max(0, Math.round(S.xp || 0)), best: Math.max(0, Math.round(S.best || 0)), at: Date.now(),
     // profile card shown to others when they tap your row
     streak: Math.max(0, Math.round(S.streak || 0)), ans: Math.max(0, answeredTotal()), succ: ar.n ? ar.pct : -1,
-    badges: achGot(), secs: S.completed.length, secN: STAGES.length};
+    badges: achGot(), secs: STAGES.filter(s => sectionDone(s.stage)).length, secN: STAGES.length};
   const sig = [row.name, row.xp, row.best, row.streak, row.ans, row.succ, row.badges, row.secs].join("|");
   if (sig === CLOUD.lbLast) return;
   ref.set(row).then(() => { CLOUD.lbLast = sig; }).catch(e => {
@@ -1761,7 +1784,7 @@ function menuItem(act, ic, title, sub, extra, data){
 }
 function continueStage(){
   if (S.lastStage && stageOf(S.lastStage)) return S.lastStage;
-  const open = STAGES.find(s => !S.completed.includes(s.stage)); return open ? open.stage : 1;
+  const open = STAGES.find(s => !sectionDone(s.stage)); return open ? open.stage : 1;
 }
 function heroRateHTML(){
   const all = allRate();
@@ -1785,7 +1808,7 @@ function heroHTML(){
         <div class="mini"><span class="e">🏅</span><b>${S.best || 0}</b><span>longest streak</span></div>
         <div class="mini"><span class="e">✍️</span><b>${tot.toLocaleString("en")}</b><span>answers</span></div>
         <div class="mini"><span class="e">🏆</span><b>${achGot()}</b><span>badges</span></div>
-        <div class="mini"><span class="e">✅</span><b>${S.completed.length}/${STAGES.length}</b><span>sections</span></div>
+        <div class="mini"><span class="e">✅</span><b>${STAGES.filter(s => sectionDone(s.stage)).length}/${STAGES.length}</b><span>sections</span></div>
       </div></div>
   </section>`;
 }
@@ -1850,7 +1873,7 @@ function lbCardHTML(){
   return `<section class="card lbhome"><div class="lbhead"><div><h3 style="margin:0">🏆 Leaderboard</h3><div class="muted" style="font-size:.85em">Top players by XP${LB.rows && LB.rows.length ? ` · ${LB.rows.length} on the board` : ""}</div></div><button class="btn ghost sm" data-act="leaderboard">Full leaderboard →</button></div>${body}</section>`;
 }
 function homeHTML(){
-  const done = STAGES.filter(s => S.completed.includes(s.stage)).length;
+  const done = STAGES.filter(s => sectionDone(s.stage)).length;
   const m = mistakeCount(), pairs = ALLQ.filter(q => q.type==="compare"||q.type==="trap").length;
   const mk = S.cp.mock || {}, mk2 = S.cp.mock2 || {}, mx = S.cp.mixed || {}, p1 = PAPER(1).length, p2 = PAPER(2).length;
   const menus = `<div class="stack" style="gap:18px;min-width:0">
@@ -1877,7 +1900,7 @@ function homeHTML(){
   const per = innerWidth < 720 ? 3 : 99;   // desktop: the whole block on one line
   S.page = S.page || {}; S.fold = S.fold || {};
   const road = `<section class="card road">` + BLOCKS.map(b => {
-    const dn = b.stages.filter(n => S.completed.includes(n)).length, rdy = b.stages.filter(isReadyPlus).length, sel = S.sel[b.key] || b.stages[0], st = stageOf(sel), cp = S.cp[b.key] || {};
+    const dn = b.stages.filter(sectionDone).length, rdy = b.stages.filter(isReadyPlus).length, sel = S.sel[b.key] || b.stages[0], st = stageOf(sel), cp = S.cp[b.key] || {};
     const pages = Math.ceil(b.stages.length / per);
     let pg = S.page[b.key]; if (pg == null) pg = Math.floor(b.stages.indexOf(sel) / per); pg = Math.max(0, Math.min(pages-1, pg));
     const vis = b.stages.slice(pg*per, pg*per+per);
@@ -1895,7 +1918,7 @@ function homeHTML(){
         <div class="rn rflag ${cp.passed?"passed":""}" data-act="cp" data-block="${b.key}" role="button" tabindex="0"><div class="flag">${icon.flag}</div><div class="nm">${b.name}</div><div class="ss">Review · ${b.n} questions${cp.best!=null?" · best "+cp.best:""}</div></div>
       </div>
       <div class="stagecard"><div><div class="caps">Section ${sel} of ${STAGES.length} · ${sessLabel(st.sessions)}</div><h3>${esc(st.title)}</h3><div class="muted" style="font-size:.88em">${levelPill(sel)} ${rateChip(sel, true)} ${stageSeen(sel)}/${st.questions.length} questions seen</div></div>
-      <div class="acts"><button class="btn ghost" data-act="lesson" data-stage="${sel}">Lesson</button>${canTakeCheck(sel)?`<button class="btn ghost" data-act="seccheck" data-stage="${sel}">👑 Mastery check</button>`:""}<button class="btn" data-act="practice" data-stage="${sel}">Practice →</button>${resetSecBtn(sel)}</div>
+      <div class="acts"><button class="btn ghost" data-act="lesson" data-stage="${sel}">Lesson</button>${canTakeCheck(sel)?`<button class="btn ghost" data-act="seccheck" data-stage="${sel}">👑 Mastery check</button>`:""}<button class="btn" data-act="practice" data-stage="${sel}">Practice →</button>${knowBtn(sel)}${resetSecBtn(sel)}</div>
       <div class="lvwrap"><div class="lvnext">${esc(nextStepText(sel))}</div>${checksHTML(sel)}</div></div>
       </div></div>`;
   }).join(`<div class="rsep"></div>`) + `</section>`;
@@ -1963,7 +1986,7 @@ function renderItem(item, unit){
 
 function lessonsHTML(){
   return `<div class="ltop"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Lessons · class order</div></div>
-  <section class="card">${STAGES.map(s => `<div class="lrow ${S.completed.includes(s.stage)?"done":""} lv-${sectionLevel(s.stage)}" data-act="lesson" data-stage="${s.stage}" role="button" tabindex="0"><div class="n">${LV_ICON[sectionLevel(s.stage)] || s.stage}</div><div><div class="t">${esc(s.title)}</div><div class="s">${sessLabel(s.sessions)} · ${s.parts.map(p=>esc(p.short)).join(" · ")} · ${s.questions.length} questions</div></div><div class="r">${levelPill(s.stage) || `<span class="lvpill lv-none">Not started</span>`} ${rateChip(s.stage)}<br>${stageSeen(s.stage)}/${s.questions.length} seen · ${lastTen(s.stage).filter(x=>x).length}/${GOAL_N} recent</div></div>`).join("")}</section>`;
+  <section class="card">${STAGES.map(s => `<div class="lrow ${sectionDone(s.stage)?"done":""} lv-${sectionLevel(s.stage)}" data-act="lesson" data-stage="${s.stage}" role="button" tabindex="0"><div class="n">${LV_ICON[sectionLevel(s.stage)] || s.stage}</div><div><div class="t">${esc(s.title)}</div><div class="s">${sessLabel(s.sessions)} · ${s.parts.map(p=>esc(p.short)).join(" · ")} · ${s.questions.length} questions</div></div><div class="r">${levelPill(s.stage) || `<span class="lvpill lv-none">Not started</span>`} ${rateChip(s.stage)}<br>${stageSeen(s.stage)}/${s.questions.length} seen · ${lastTen(s.stage).filter(x=>x).length}/${GOAL_N} recent</div></div>`).join("")}</section>`;
 }
 const figsHTML = fs => (fs||[]).map(f => `<figure class="lfig">${f.svg}<figcaption>${esc(f.cap)}</figcaption></figure>`).join("");
 function lessonHTML(n){
@@ -2088,13 +2111,16 @@ function liveRate(){
 /* reset one section: its answers, success rate, mistakes/revised, level and mastery check (XP, study time and achievements stay) */
 function resetSection(n){
   secQs(n).forEach(q => { delete S.q[q.id]; delete S.mist[q.id]; delete S.rev[q.id]; });
-  [S.hist, S.histIds, S.secLog, S.secIds, S.secLast, S.readyAt, S.mastered].forEach(o => { if (o) delete o[n]; });
+  [S.hist, S.histIds, S.secLog, S.secIds, S.secLast, S.readyAt, S.mastered, S.known].forEach(o => { if (o) delete o[n]; });
   delete S.cp["sec"+n]; S.completed = S.completed.filter(x => x !== n);
   save();
   if (P && P.mode === "stage" && P.stage === n){ P.sn = 0; P.sr = 0; P.cur = present(pickQuestion(P.pool)); }
   render(); toast("↺ " + stageOf(n).short + " reset · start fresh");
 }
-const qtopActs = () => P && P.mode === "stage" ? `<span class="qacts">${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Mastery check</button>`:""}${resetSecBtn(P.stage)}</span>` : "";
+const qtopActs = () => P && P.mode === "stage" ? `<span class="qacts">${canTakeCheck(P.stage)?`<button class="btn sm" data-act="seccheck" data-stage="${P.stage}">👑 Mastery check</button>`:""}${knowBtn(P.stage)}${resetSecBtn(P.stage)}</span>` : "";
+const knowBtn = n => (knownRec(n) || {}).all
+  ? `<button class="btn ghost sm" data-act="know" data-stage="${n}" data-on="0" title="Take the mark off this section">✓ Marked as known · Undo</button>`
+  : sectionLevel(n) === "mastered" ? "" : `<button class="btn ghost sm" data-act="know" data-stage="${n}" data-on="1" title="Give this section its ★ without answering (no XP)">★ I know this</button>`;
 const resetSecBtn = (n, cls) => `<button class="btn ghost sm ${cls||""}" data-act="secreset" data-stage="${n}" title="Clear this section's answers, success rate, mistakes and level">↺ Reset section</button>`;
 function quizTop(){
   if (P.mode === "stage"){
@@ -2447,12 +2473,20 @@ function importData(txt){
     S = migrate(d); syncReady(); save(); closeModal(); go({name:"home"}); toast("Progress imported"); }
   catch(e){ toast("That isn't a valid backup"); }
 }
+function knowClick(el){
+  const n = +el.dataset.stage, name = el.dataset.topic || null, on = el.dataset.on === "1";
+  setKnown(n, name, on); lbPush(); quietRender();
+  const what = name || stageOf(n).short;
+  toast(!on ? "Mark removed · " + what : selfReady(n) ? "★ " + stageOf(n).short + " ticked off" : "✓ " + what + " ticked off");
+}
 function bindModal(){
   document.querySelectorAll("#modalRoot [data-act]").forEach(el => el.addEventListener("click", () => {
     const a = el.dataset.act;
     if (a === "closeModal") closeModal();
     else if (a === "signOut") signOut();
     else if (a === "topicPractice"){ closeModal(); startTopic(+el.dataset.stage, el.dataset.topic); }
+    else if (a === "know"){ knowClick(el); const box = $("#modalRoot .card.topics"), y = box ? box.scrollTop : 0;
+      openTopics(+el.dataset.stage); const nb = $("#modalRoot .card.topics"); if (nb) nb.scrollTop = y; }
     else if (a === "toggleAutoNext"){ S.settings.autoNext = !S.settings.autoNext; save(); if (!S.settings.autoNext) cancelAuto(); openSettings(); toast(S.settings.autoNext ? "Auto-advance on" : "Auto-advance off"); }
     else if (a === "typedToggle"){ S.settings.typedOff = !S.settings.typedOff; save(); openSettings(); }
     else if (a === "lbToggle"){ S.settings.lbHide = !S.settings.lbHide; save(); lbPush(); openSettings(); toast(S.settings.lbHide ? "Hidden from the leaderboard" : "You're on the leaderboard"); }
@@ -2492,6 +2526,7 @@ function act(el){
   else if (a === "secreset"){ if (el.dataset.confirm === "1") resetSection(n); else { el.dataset.confirm = "1"; el.textContent = "Click again to reset"; el.classList.add("danger"); shakeEl(el); } }
   else if (a === "cp") startCheckpoint(el.dataset.block);
   else if (a === "topics") openTopics(n);
+  else if (a === "know") knowClick(el);
   else if (a === "last20") openLast20(n);
   else if (a === "lbProfile") openLbProfile(el.dataset.uid);
   else if (a === "secmist") go({name:"mistakes", sec:n});
