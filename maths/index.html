@@ -980,6 +980,14 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .lbrow[data-act="lbProfile"]:hover{transform:translateY(-1px);border-color:rgba(139,104,255,.45);background:rgba(139,104,255,.08)}
 .lbprof{width:min(560px,94vw);position:relative;margin:auto}
 .lbprof-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;position:relative;z-index:1}
+
+/* maths display: stacked fractions and real superscripts */
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 .18em;line-height:1.2;font-size:.96em}
+.fr .nu{border-bottom:1.5px solid currentColor;padding:0 .3em .08em;text-align:center;white-space:nowrap}
+.fr .de{padding:.1em .3em 0;text-align:center;white-space:nowrap}
+.mf sup{font-size:.74em;line-height:0;vertical-align:.5em;margin-left:.04em}
+.mf sup .fr{font-size:.9em}
+.mf sub{font-size:.72em;line-height:0;vertical-align:-.28em}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2774,6 +2782,45 @@ save(); // persist migrations (v5) right away
 render();
 APP_READY = true;
 initCloud();
+})();
+
+/* ---------- maths display: x^(2) -> superscript, a/b -> stacked fraction (text nodes only, after every render) ---------- */
+(function(){
+  const E = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const SUPM = {"²":"2","³":"3","¹":"1","⁰":"0","⁴":"4","⁵":"5","⁶":"6","⁷":"7","⁸":"8","⁹":"9","⁺":"+","⁻":"−","ⁿ":"n","ᵈ":"d","ˢ":"s"};
+  const SUBM = {"\u2080":"0","\u2081":"1","\u2082":"2","\u2083":"3","\u2084":"4","\u2085":"5","\u2086":"6","\u2087":"7","\u2088":"8","\u2089":"9","\u2093":"x"};
+  const U = s => E(s).replace(/[²³¹⁰⁴-⁻ⁿᵈˢ]+/g, m => "<sup>" + [...m].map(c => SUPM[c] || c).join("") + "</sup>").replace(/[₀-₉ₓ]+/g, m => "<sub>" + [...m].map(c => SUBM[c]).join("") + "</sub>");
+  const P1 = String.raw`\((?:[^()]|\([^()]*\))*\)`, SUF = "[²³¹⁰-ⁿ′ᵈˢ]*";
+  const ATOM = String.raw`(?:(?<![A-Za-z0-9′])` + P1 + String.raw`|[A-Za-z0-9._Δε₀-₉ₓ]+` + SUF + String.raw`(?:\([^()]*\))?)` + SUF + String.raw`(?:\^(?:` + P1 + String.raw`|[-−]?[A-Za-z0-9.]+))?`;
+  const SRC = "(" + ATOM + ")\\/(" + ATOM + ")|\\^(" + P1 + "|[-−]?[A-Za-z0-9.]+)";
+  const base = t => t.replace(/\^.*$/, "").replace(/[²³¹⁰-ⁿ′ᵈˢ]+$/, "").replace(/\([^()]*\)$/, "").replace(/[²³¹⁰-ⁿ′ᵈˢ]+$/, "");
+  const ok = t => { const b = base(t).replace(/^\u0394/, "");
+    return /^\(/.test(t) || /^\d[\d.]*$/.test(b) || /^[A-Za-z\u03b5]$/.test(b) || /^d[A-Za-z]$/.test(b) || /^d[A-Z]{2,3}$/.test(b) || /^[A-Z]{1,4}[a-z]?[\u2080-\u2089\u2093_]?[a-z0-9]?$/.test(b); };
+  const unp = t => /^\((?:[^()]|\([^()]*\))*\)$/.test(t) ? t.slice(1, -1) : t;
+  function fmt(s){
+    const re = new RegExp(SRC, "g"); let out = "", last = 0, m;
+    while ((m = re.exec(s))){
+      let html;
+      if (m[1] !== undefined){
+        if (!(ok(m[1]) && ok(m[2]))){ re.lastIndex = m.index + 1; continue; }
+        html = `<span class="fr"><span class="nu">${fmt(unp(m[1]))}</span><span class="de">${fmt(unp(m[2]))}</span></span>`;
+      } else html = `<sup>${fmt(unp(m[3]))}</sup>`;
+      out += U(s.slice(last, m.index)) + html; last = m.index + m[0].length;
+    }
+    return out + U(s.slice(last));
+  }
+  let busy = false, mo;
+  function walk(root){
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {acceptNode: n => {
+      const p = n.parentNode; if (!p || !p.closest || p.closest("script,style,textarea,input,title,.mf,[contenteditable],.nomath")) return NodeFilter.FILTER_REJECT;
+      if (!p.closest(".qcard,.lesson,.gterm,.expl,.explain,.mist,.review,.qtext,.opt")) return NodeFilter.FILTER_REJECT;
+      return /[\^\/²³¹⁰-ⁿᵈˢ₀-₉ₓ]/.test(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT; }});
+    const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+    nodes.forEach(n => { const h = fmt(n.nodeValue); if (h === E(n.nodeValue)) return; const sp = document.createElement("span"); sp.className = "mf"; sp.innerHTML = h; n.parentNode.replaceChild(sp, n); });
+  }
+  function run(){ busy = false; mo.disconnect(); try { walk(document.body); } catch(e){ console.warn("math format", e); } mo.observe(document.body, {childList: true, subtree: true}); }
+  mo = new MutationObserver(() => { if (!busy){ busy = true; requestAnimationFrame(run); } });
+  mo.observe(document.body, {childList: true, subtree: true}); busy = true; requestAnimationFrame(run);
 })();
 </script>
 </body>
