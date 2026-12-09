@@ -45,6 +45,12 @@ h1{font-size:clamp(2em,5vw,3.1em);line-height:1.1;letter-spacing:-.02em;margin:3
 .r-good b{color:var(--green)} .r-mid b{color:var(--amber)} .r-low b{color:var(--red)}
 .exam{font-size:.84em;color:var(--accent-2)}
 .go{margin-top:auto;display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;font-weight:700;color:#fff;background:var(--grad);box-shadow:0 8px 26px rgba(110,80,250,.35)}
+/* a course with its own colour (hub.json "color") */
+.course.tint{border-color:color-mix(in srgb,var(--c) 40%,transparent)}
+.course.tint:hover{border-color:var(--c);box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 40px color-mix(in srgb,var(--c) 25%,transparent)}
+.course.tint .em{background:color-mix(in srgb,var(--c) 18%,transparent);border-color:color-mix(in srgb,var(--c) 45%,transparent)}
+.course.tint h2,.course.tint .exam{color:var(--c)}
+.course.tint .go{background:var(--c);color:#04222d;box-shadow:0 8px 26px color-mix(in srgb,var(--c) 30%,transparent)}
 .soon{opacity:.55;pointer-events:none}
 .soon .go{background:var(--glass-2);box-shadow:none;color:var(--muted)}
 .foot{margin-top:40px;color:var(--faint);font-size:.82em;text-align:center}
@@ -63,7 +69,7 @@ h1{font-size:clamp(2em,5vw,3.1em);line-height:1.1;letter-spacing:-.02em;margin:3
 </main>
 <script>
 "use strict";
-const HUB = {"courses": [{"key": "management", "path": "management/", "title": "Management Trainer", "course": "Management Tools & Principles", "emoji": "🧭", "storageKey": "mgmt-trainer-v1", "examAt": "2026-12-16T09:30:00+01:00", "examLabel": "Final exam", "questions": 1284}, {"key": "marketing", "path": "marketing/", "title": "Marketing Trainer", "course": "Marketing Fundamentals", "emoji": "📣", "storageKey": "marketing-trainer-v1", "examAt": "2026-12-09T09:00:00+01:00", "examLabel": "Final exam", "questions": 514}, {"key": "maths", "path": "maths/", "title": "Maths Trainer", "course": "Applied Business Mathematics", "emoji": "📐", "storageKey": "maths-trainer-v1", "examAt": "2026-12-14T12:30:00+01:00", "examLabel": "Final exam", "questions": 745}, {"key": "accounting", "path": "accounting/", "title": "Accounting Trainer", "course": "Financial Accounting", "emoji": "📒", "storageKey": "accounting-trainer-v1", "examAt": "2026-12-18T10:00:00+01:00", "examLabel": "Final exam", "questions": 125}]};
+const HUB = {"courses": [{"key": "management", "path": "management/", "title": "Management Trainer", "course": "Management Tools & Principles", "emoji": "🧭", "storageKey": "mgmt-trainer-v1", "examAt": "2026-12-16T09:30:00+01:00", "examLabel": "Final exam", "questions": 1284}, {"key": "marketing", "path": "marketing/", "title": "Marketing Trainer", "course": "Marketing Fundamentals", "emoji": "📣", "storageKey": "marketing-trainer-v1", "examAt": "2026-12-09T09:00:00+01:00", "examLabel": "Final exam", "questions": 514}, {"key": "maths", "path": "maths/", "title": "Maths Trainer", "course": "Applied Business Mathematics", "emoji": "📐", "storageKey": "maths-trainer-v1", "examAt": "2026-12-14T12:30:00+01:00", "examLabel": "Final exam", "questions": 745}, {"key": "accounting", "path": "accounting/", "title": "Accounting Trainer", "course": "Financial Accounting", "emoji": "📒", "storageKey": "accounting-trainer-v1", "examAt": "2026-12-18T10:00:00+01:00", "examLabel": "Final exam", "questions": 125, "color": "#a5ecfb"}]};
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // progress on this device: each trainer saves under its own storage key on this same domain
 function progress(key){
@@ -76,7 +82,7 @@ function daysTo(at){ if (!at) return null; const ms = new Date(at) - Date.now();
 document.getElementById("grid").innerHTML = HUB.courses.map(c => {
   const p = c.soon ? null : progress(c.storageKey), d = daysTo(c.examAt);
   const cls = !p || p.pct == null ? "" : p.pct >= 80 ? "r-good" : p.pct >= 60 ? "r-mid" : "r-low";
-  return `<a class="course ${c.soon ? "soon" : ""}" href="${esc(c.path)}">
+  return `<a class="course ${c.soon ? "soon" : ""} ${c.color ? "tint" : ""}"${c.color ? ` style="--c:${esc(c.color)}"` : ""} href="${esc(c.path)}">
     <div class="top"><div class="em">${esc(c.emoji || "📘")}</div><div><h2>${esc(c.title)}</h2><div class="sub">${esc(c.course || "")}</div></div></div>
     ${c.examAt ? `<div class="exam">${d === 0 ? "Exam day has passed" : `📅 ${esc(c.examLabel || "Exam")} in <b>${d}</b> day${d === 1 ? "" : "s"}`}</div>` : ""}
     <div class="stats">
