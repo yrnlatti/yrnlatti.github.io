@@ -2012,6 +2012,36 @@ const top = (back, caps) => `<div class="ltop" style="margin:0"><button class="r
 const pre = t => `<pre class="fxpre">${esc(t)}</pre>`;
 const open = (page, more) => go(Object.assign({name:"fx", page}, more || {}));
 
+/* ----- exercise XP: 25 per part (each transaction and each total asked), times the exercise streak -----
+   The streak counts exercises solved 100% on the first check without the solution: ×1, ×1.5, ×2, ×2.5, then ×3 from the 5th on.
+   Solved after a mistake: 10 per part. The same numbers pay again only after a day, so a seen answer can't be retyped for XP. */
+const PART_XP = 25, LATE_XP = 10, MULT = [1, 1.5, 2, 2.5, 3], DAY = 86400000;
+const multAt = n => MULT[Math.max(1, Math.min(n, MULT.length)) - 1];
+const parts = x => x.steps.length + x.asks.length;
+const keyOf = x => { const t = JSON.stringify([x.steps.map(s => s.entry), x.asks.map(a => a.value)]); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return x.id + "." + (h >>> 0).toString(36); };
+const paidLately = k => Date.now() - ((data().paid || {})[k] || 0) < DAY;
+const spend = k => { const f = data(); f.paid = f.paid || {}; Object.keys(f.paid).forEach(i => { if (Date.now() - f.paid[i] >= DAY) delete f.paid[i]; }); f.paid[k] = Date.now(); };
+/* a wrong check or asking for the solution: the streak ends and these numbers are used up */
+function miss(x){ if (X.done || X.missed) return; X.missed = true; const k = keyOf(x); if (!paidLately(k)){ data().streak = 0; spend(k); X.mine = k; } save(); }
+function worthHTML(x){
+  const n = data().streak || 0, k = keyOf(x), base = PART_XP * parts(x);
+  const fire = n ? `🔥 ${n} exercise${n === 1 ? "" : "s"} in a row` : "No exercise streak yet";
+  if (X.done) return `${fire} · next one pays ×${multAt(n + 1)}`;
+  if (paidLately(k) && X.mine !== k) return `${fire} · you did these numbers today: no XP. Try different numbers.`;
+  if (X.peeked) return `${fire} · solution shown: no XP for this one`;
+  if (X.missed) return `${fire} · worth ${LATE_XP * parts(x)} XP once all correct`;
+  return `${fire} · worth <b>${Math.round(base * multAt(n + 1))} XP</b> if all correct first time (${parts(x)} part${parts(x) === 1 ? "" : "s"} × ${PART_XP}${multAt(n + 1) > 1 ? ` × ${multAt(n + 1)}` : ""})`;
+}
+const worthShow = x => { const el = $("#fxWorth"); if (el) el.innerHTML = worthHTML(x); };
+function pay(x){
+  const k = keyOf(x), f = data();
+  if (X.peeked || (paidLately(k) && X.mine !== k)) return;
+  spend(k);
+  if (X.missed){ addXP(LATE_XP * parts(x), "Exercise solved"); return; }
+  f.streak = (f.streak || 0) + 1; f.best = Math.max(f.best || 0, f.streak);
+  addXP(Math.round(PART_XP * parts(x) * multAt(f.streak)), f.streak > 1 ? `Exercise solved · ${f.streak} in a row` : "Exercise solved");
+}
+
 /* ----- progress numbers: one source for the home card and the progress page ----- */
 function stats(){
   const f = data(), list = Object.values(f.ex), solved = FA_EX.filter(e => (f.ex[e.id] || {}).ok > 0).length;
@@ -2081,7 +2111,7 @@ function exHTML(){
   return `<div class="stack">${top("fx-list", esc(UNIT_NAMES[x.unit]))}
     <section class="card fxcard" id="fxQ"><h2>${esc(x.title)}</h2><div class="faint fxsrc">Based on ${esc(x.src)}</div>${optsRow}
       ${multi ? `<label class="fxone"><input type="checkbox" id="fxOne" ${X.one ? "checked" : ""}> One transaction at a time</label>` : ""}
-      ${questionHTML(x)}</section>
+      ${questionHTML(x)}<div class="faint fxsrc" id="fxWorth">${worthHTML(x)}</div></section>
     <section class="card"><textarea id="fxIn" spellcheck="false" autocomplete="off" autocapitalize="off" rows="${Math.max(6, Math.min(16, (X.one ? 1 : x.steps.length) * 4 + x.asks.length))}" placeholder="${esc(sample)}">${esc(X.draft)}</textarea>
       <div class="fxtry">${btn("fx-check", "Check", "")}${btn("fx-sol", "Give me the solution", "ghost")}${btn("fx-again", "Write the question again", "ghost")}${btn("fx-new", "Same exercise, different numbers", "ghost")}${btn("fx-random", "🎲 Random practised", "ghost")}</div>
       <div class="faint fxhint">Write it your way: <b>dr</b> / <b>cr</b>, account, amount, one per line${multi && !X.one ? ", with the date above each entry" : ""}. Totals as <b>net sales = 855</b>. “no entry” if there is none. Ctrl/⌘ + Enter checks.</div></section>
@@ -2124,14 +2154,16 @@ function check(){
   if (!r.nothing){
     X.tries++;
     const finished = !oneMode || X.step === x.steps.length - 1;
+    if (!r.ok) miss(x);
     if (r.ok && oneMode && !finished){}
     else if (!X.done){
       const f = data(), rec = f.ex[X.id] = f.ex[X.id] || {n:0, ok:0, t:0};
       if (X.tries === 1 || (oneMode && finished)){ rec.n++; rec.t = Date.now(); }
-      if (r.ok){ rec.ok++; X.done = true; if (!X.peeked) addXP(X.tries <= (oneMode ? x.steps.length : 1) ? 15 : 5, "Exercise solved"); }
+      if (r.ok){ rec.ok++; X.done = true; pay(x); }
       save(); header();
     }
   }
+  worthShow(x);
   $("#fxResult").innerHTML = resultHTML(x); bindIn($("#fxResult"));
   $("#fxResult").scrollIntoView({behavior: RM ? "auto" : "smooth", block:"nearest"});
 }
@@ -2153,7 +2185,7 @@ function progHTML(){
     return `<div class="lrow" data-act="fx-ex" data-id="${ex ? ex.id : ""}" role="button" tabindex="0"><div class="n fx-${st.cls}">${st.ok ? "✓" : "•"}</div><div><div class="t">${esc(FA_TOPICS[k][0])}</div><div class="s">${st.label}</div></div><div class="r">›</div></div>`; };
   const keys = Object.keys(FA_TOPICS).filter(k => FA_EX.some(e => e.topic === k)), did = keys.filter(k => { const s = topicState(k); return s.n || s.marked; }), not = keys.filter(k => !did.includes(k));
   return `<div class="stack">${top("home", "My exercise progress")}
-    <section class="card"><div class="fxnums"><div><b>${t.solved}/${t.total}</b><span>exercises solved</span></div><div><b>${t.tries}</b><span>attempts</span></div><div><b>${t.read}/${t.cards}</b><span>theory cards read</span></div></div>
+    <section class="card"><div class="fxnums"><div><b>${t.solved}/${t.total}</b><span>exercises solved</span></div><div><b>${t.tries}</b><span>attempts</span></div><div><b>${f.streak || 0}</b><span>exercise streak · best ${f.best || 0}</span></div><div><b>${t.read}/${t.cards}</b><span>theory cards read</span></div></div>
       <div class="fxtry">${btn("fx-list", "All exercises", "sm")}${btn("fx-random", "🎲 Random practised", "ghost sm")}${btn("fx-mark", anyMark ? "Clear my “practised before” marks" : "Mark what I already practised (in chat)", "ghost sm")}</div></section>
     <section class="card"><div class="caps">Your recurring mistakes</div>${FA_DRILLS.map((d, i) => `<div class="lrow" data-act="fx-drill" data-i="${i}" role="button" tabindex="0"><div class="n">!</div><div><div class="t">${esc(d.t)}</div><div class="s">${esc(d.s)}</div></div><div class="r">drill ›</div></div>`).join("")}</section>
     ${not.length ? `<section class="card"><div class="caps">Not practised yet · ${not.length}</div>${not.map(row).join("")}</section>` : ""}
@@ -2172,7 +2204,7 @@ function act(a, el){
   else if (a === "fx-random") random();
   else if (a === "fx-drill"){ const drill = FA_DRILLS[+d.i], [id, o] = drill.ids[Math.floor(Math.random() * drill.ids.length)]; start(id, {...o}, 0); }
   else if (a === "fx-check") check();
-  else if (a === "fx-sol"){ if (!X.done) X.peeked = true; X.sol = true; X.res = null; const x = made(); $("#fxResult").innerHTML = resultHTML(x); bindIn($("#fxResult")); $("#fxResult").scrollIntoView({behavior: RM ? "auto" : "smooth", block:"nearest"}); }
+  else if (a === "fx-sol"){ const x = made(); if (!X.done){ miss(x); X.peeked = true; } X.sol = true; X.res = null; worthShow(x); $("#fxResult").innerHTML = resultHTML(x); bindIn($("#fxResult")); $("#fxResult").scrollIntoView({behavior: RM ? "auto" : "smooth", block:"nearest"}); }
   else if (a === "fx-again"){ X.draft = ""; X.res = null; X.sol = false; render(true); $("#fxQ").scrollIntoView({behavior: RM ? "auto" : "smooth"}); }
   else if (a === "fx-new"){ start(X.id, X.o, 1 + Math.floor(Math.random() * 100000)); }
   else if (a === "fx-opt"){ const k = d.k, v = k === "late" ? d.v === "true" : d.v; start(X.id, {...X.o, [k]:v}, X.seed); }
