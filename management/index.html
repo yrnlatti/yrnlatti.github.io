@@ -266,7 +266,12 @@ h2.sec{font-size:.78em;margin:6px 0 10px 4px;font-weight:700;letter-spacing:.16e
 .rblock.folded .chev2{transform:rotate(-90deg)}
 .rbody{display:grid;grid-template-rows:1fr;transition:grid-template-rows .45s var(--ease);overflow:hidden}
 .rbody > *{min-height:0}
-.rblock.folded .rbody{grid-template-rows:0fr}
+/* closed block: header plus the selected section's checks only, no roadmap path and no buttons */
+.rblock.folded .rbody{display:block}
+.rblock.folded .rtrack,.rblock.folded .stagecard .caps,.rblock.folded .stagecard .muted,.rblock.folded .stagecard .acts,.rblock.folded .lvnext{display:none}
+.rblock.folded .stagecard{margin-top:12px;padding:14px 16px;gap:10px}
+.rblock.folded .stagecard h3{margin:0;font-size:1em}
+.rblock.folded .lvwrap{margin-top:10px;padding-top:0;border-top:0}
 .rtrack{display:grid;grid-template-columns:44px 1fr 44px 120px;align-items:start;gap:8px;margin-top:24px}
 .rarrow{width:44px;height:44px;border-radius:50%;border:1px solid var(--line-2);color:var(--text);font-size:1.4em;display:grid;place-items:center;background:var(--glass-2);margin-top:2px;transition:all .25s var(--ease)}
 .rarrow:disabled{opacity:.25;cursor:default}
