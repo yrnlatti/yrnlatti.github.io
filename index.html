@@ -63,7 +63,7 @@ h1{font-size:clamp(2em,5vw,3.1em);line-height:1.1;letter-spacing:-.02em;margin:3
 </main>
 <script>
 "use strict";
-const HUB = {"courses": [{"key": "management", "path": "management/", "title": "Management Trainer", "course": "Management Tools & Principles", "emoji": "🧭", "storageKey": "mgmt-trainer-v1", "examAt": "2026-12-16T09:30:00+01:00", "examLabel": "Final exam", "questions": 1284}, {"key": "marketing", "path": "marketing/", "title": "Marketing Trainer", "course": "Marketing Fundamentals", "emoji": "📣", "storageKey": "marketing-trainer-v1", "examAt": "2026-12-09T09:00:00+01:00", "examLabel": "Final exam", "questions": 514}]};
+const HUB = {"courses": [{"key": "management", "path": "management/", "title": "Management Trainer", "course": "Management Tools & Principles", "emoji": "🧭", "storageKey": "mgmt-trainer-v1", "examAt": "2026-12-16T09:30:00+01:00", "examLabel": "Final exam", "questions": 1284}, {"key": "marketing", "path": "marketing/", "title": "Marketing Trainer", "course": "Marketing Fundamentals", "emoji": "📣", "storageKey": "marketing-trainer-v1", "examAt": "2026-12-09T09:00:00+01:00", "examLabel": "Final exam", "questions": 514}, {"key": "maths", "path": "maths/", "title": "Maths Trainer", "course": "Applied Business Mathematics", "emoji": "📐", "storageKey": "maths-trainer-v1", "examAt": "2026-12-14T12:30:00+01:00", "examLabel": "Final exam", "questions": 634}]};
 const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 // progress on this device: each trainer saves under its own storage key on this same domain
 function progress(key){
