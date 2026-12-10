@@ -1388,8 +1388,8 @@ function record(q, correct){
   r.s++; r.last = S.tick;
   let moved = null;
   if (correct){ r.c++; r.st++; S.streak++; S.best = Math.max(S.best, S.streak);
-    // right in normal practice (anything but the Mistakes page) = fixed for good: straight to Learned
-    if (q.id in S.mist && !(P && P.mode === "review")){ const m = S.mist[q.id]; delete S.mist[q.id]; S.rev[q.id] = {t:Date.now(), w:(m && m.w) || 1, c:1, k:REV_STEPS.length, learned:1, seen:Date.now()}; S.revTotal = (S.revTotal||0) + 1; moved = "fixed"; }
+    // right in normal practice (anything but the Mistakes page), or anywhere with Fast learn on = straight to Learned
+    if (q.id in S.mist && (S.settings.fastLearn || !(P && P.mode === "review"))){ const m = S.mist[q.id]; delete S.mist[q.id]; S.rev[q.id] = {t:Date.now(), w:(m && m.w) || 1, c:1, k:REV_STEPS.length, learned:1, seen:Date.now()}; S.revTotal = (S.revTotal||0) + 1; moved = "fixed"; }
     else if (q.id in S.mist){ const m = S.mist[q.id]; delete S.mist[q.id]; S.rev[q.id] = {t:Date.now(), w:(m && m.w) || 1, c:0, k:0, due:Date.now() + REV_STEPS[0]*DAY_MS}; S.revTotal = (S.revTotal||0) + 1; moved = "up"; }
     else if (q.id in S.rev){ const rv = S.rev[q.id]; rv.c++; rv.seen = Date.now();
       if (!rv.learned){ rv.learned = 1; rv.k = REV_STEPS.length; delete rv.due; moved = "learned"; } }
@@ -1841,7 +1841,7 @@ function homeHTML(){
   <div class="menus">
     <div class="menu"><h2 class="sec">Practice</h2><div class="mlist">
       ${menuItem("fast", icon.bolt, "Quick test", "20 questions from every topic · 20:00 · mistakes here don't count; review them at the end")}
-      ${menuItem("mistakes", icon.redo, "Mistakes", "Sorted by section. Get one right and it moves to Revised", m ? ` <span class="cnt">${m}</span>` : "")}
+      ${menuItem("mistakes", icon.redo, "Mistakes", S.settings.fastLearn ? "Sorted by section. Get one right and it's Learned" : "Sorted by section. Get one right and it moves to Revised", m ? ` <span class="cnt">${m}</span>` : "")}
       ${menuItem("revised", icon.check, "Revised mistakes", "Questions you once missed, then nailed: keep them sharp", revisedCount() ? ` <span class="cnt soft">${revisedCount()}</span>` : "", 'data-tab="rev"')}
       ${menuItem("pairs", icon.pairs, "Confusing pairs", `Only look-alike concepts and traps · ${pairs} questions`)}
     </div></div>
@@ -2084,8 +2084,8 @@ function quizTop(){
     const lt = lastTen(P.stage), segs = []; for (let i=0;i<GOAL_N;i++) segs.push(`<span class="seg ${lt[i]===true?"g":lt[i]===false?"r":""}"></span>`);   // just a picture of your last 20 here, no longer a goal
     const ts = topicStats(P.stage), weakN = ts.filter(t => t.status === "weak").length, tried = stageTried(P.stage);
     const s = stageOf(P.stage); let top = "";
-    if (goalMet(P.stage) && sectionLevel(P.stage) === "practiced"){ const nx = stageOf(P.stage+1);
-      top += `<div class="banner"><div>✓ <strong>Practiced.</strong> Every topic is at ${Math.round(LV.topicAcc*100)}%+. Move on, or keep going here to make it exam-Ready.</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
+    if (sectionChecks(P.stage).ready){ const nx = stageOf(P.stage+1);   // shown only once all three requirements are met
+      top += `<div class="banner"><div>✓ <strong>All 3 requirements met.</strong> ${nx?"You can go on to the next lesson.":"That was the last section."}</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
     /* level line removed here to keep the question screen compact; its buttons sit in the header row (qtopActs) */
     return top + `<div class="goal"><span>Goal: <strong>every topic ${Math.round(LV.topicAcc*100)}%+</strong></span><span class="ratechip ${weakN ? "r-low" : tried ? "r-good" : "r-none"}" data-act="topics" data-stage="${P.stage}" role="button" tabindex="0" style="cursor:pointer" title="See topics">${weakN ? `${weakN} weak topic${weakN === 1 ? "" : "s"}` : tried ? "No weak topic" : "No answers yet"}</span><span class="segs" data-act="last20" data-stage="${P.stage}" role="button" tabindex="0" title="Your last ${GOAL_N} answers here" style="cursor:pointer">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
@@ -2348,7 +2348,7 @@ function mistakesHTML(){
     ? `<div class="empty"><span class="e">🩹</span>No revised mistakes yet.<br>Get a mistake right once and it lands here, so you can keep it sharp.</div>`
     : `<div class="empty"><span class="e">${S.revTotal ? "🎉" : "🌱"}</span>${S.revTotal ? "No open mistakes. Every one is fixed!" : "Nothing here yet. Questions you get wrong will show up here, sorted by section."}</div>`;
   return `<div class="stack"><div class="ltop" style="margin:0"><button class="round" data-act="home" aria-label="Back">←</button><div class="caps">Mistakes → mastery</div></div>
-    <div><h1 class="lt" style="margin-bottom:4px">Turn every mistake <span class="gt">into a win</span></h1><div class="muted">A wrong answer lands in <b style="color:var(--red)">Mistakes</b>. Get it right once and it moves to <b style="color:var(--green)">Revised</b>, and comes back the next day. Get it right again and it's <b>Learned</b>; miss it and it goes back to Mistakes.</div></div>
+    <div><h1 class="lt" style="margin-bottom:4px">Turn every mistake <span class="gt">into a win</span></h1><div class="muted">A wrong answer lands in <b style="color:var(--red)">Mistakes</b>. ${S.settings.fastLearn ? `Fast learn is on: get it right once and it's <b style="color:var(--green)">Learned</b>.` : `Get it right once and it moves to <b style="color:var(--green)">Revised</b>, and comes back the next day. Get it right again and it's <b>Learned</b>; miss it and it goes back to Mistakes.`}</div></div>
     <div class="mfun"><div class="st open" data-act="mtab" data-tab="open" role="button" tabindex="0"><b>${mistakeCount()}</b><span>Open mistakes</span></div><span class="arr">→</span>
       <div class="st rev" data-act="mtab" data-tab="rev" role="button" tabindex="0"><b>${revisedCount()}</b><span>Revised · ${dueCount()} due</span></div><span class="arr">→</span>
       <div class="st tot" data-act="mtab" data-tab="rev" role="button" tabindex="0"><b>${learnedCount()}</b><span>Learned</span></div></div>
@@ -2440,6 +2440,7 @@ function openSettings(){
     <div class="row"><div>Auto-advance to the next question<div class="faint" style="font-size:.8em">After a correct answer, move on by itself. Wrong answers wait so you can read the explanation.</div></div><button class="switch ${S.settings.autoNext?"on":""}" data-act="toggleAutoNext" aria-label="Toggle auto-advance"><i></i></button></div>
     ${S.settings.autoNext ? `<div class="row"><div>Auto-advance speed<div class="faint" style="font-size:.8em">How long to wait before the next question</div></div><div class="seg3">${[["slow","Slow","0.45s"],["medium","Medium","0.3s"],["fast","Really fast","0.1s"]].map(([k,l,t])=>`<button class="spd ${(S.settings.autoSpeed||"medium")===k?"on":""}" data-act="autoSpeed" data-s="${k}">${l}<small>${t}</small></button>`).join("")}</div></div>` : ""}
     <div class="row"><div>Shuffle answer options<div class="faint" style="font-size:.8em">New order every time a question appears</div></div><button class="switch ${S.settings.shuffle?"on":""}" data-act="toggleShuffle" aria-label="Toggle shuffle"><i></i></button></div>
+    <div class="row"><div>Fast learn<div class="faint" style="font-size:.8em">A mistake you get right once goes straight to Learned, skipping the Revised step</div></div><button class="switch ${S.settings.fastLearn?"on":""}" data-act="toggleFastLearn" aria-label="Toggle fast learn"><i></i></button></div>
     <div class="row"><div>Font size</div><div class="seg3">${["s","m","l"].map(k=>`<button class="${f===k?"on":""}" data-act="font" data-f="${k}">${k==="s"?"Small":k==="m"?"Medium":"Large"}</button>`).join("")}</div></div>
     <div class="row" style="display:block"><div style="margin-bottom:8px">Backup</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-act="export">Export JSON</button><button class="btn ghost" data-act="importFile">Import file…</button><input type="file" id="impFile" accept="application/json,.json" style="display:none"></div>
@@ -2468,6 +2469,7 @@ function bindModal(){
     else if (a === "toggleAutoNext"){ S.settings.autoNext = !S.settings.autoNext; save(); if (!S.settings.autoNext) cancelAuto(); openSettings(); toast(S.settings.autoNext ? "Auto-advance on" : "Auto-advance off"); }
     else if (a === "lbToggle"){ S.settings.lbHide = !S.settings.lbHide; save(); lbPush(); openSettings(); toast(S.settings.lbHide ? "Hidden from the leaderboard" : "You're on the leaderboard"); }
     else if (a === "lbSaveName"){ const v = ($("#lbNameIn").value || "").replace(/\s+/g, " ").trim().slice(0, 40); S.settings.lbName = v; S.settings.lbNameAt = Date.now(); save(); lbPush(); profRef().set({lbName: v, at: S.settings.lbNameAt}).catch(() => {}); openSettings(); toast("Leaderboard name saved"); }
+    else if (a === "toggleFastLearn"){ S.settings.fastLearn = !S.settings.fastLearn; save(); render(); openSettings(); toast(S.settings.fastLearn ? "Fast learn on" : "Fast learn off"); }
     else if (a === "toggleShuffle"){ S.settings.shuffle = !S.settings.shuffle; save(); openSettings(); }
     else if (a === "autoSpeed"){ S.settings.autoSpeed = el.dataset.s; save(); openSettings(); }
     else if (a === "font"){ S.settings.font = el.dataset.f; save(); header(); openSettings(); }
