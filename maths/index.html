@@ -1149,7 +1149,7 @@ function save(){
   if (CLOUD_HOOK) CLOUD_HOOK();
 }
 function fresh(){
-  return {v:5, plan:{lastMixed:null, since:null}, xp:0, tick:0, q:{}, hist:{}, completed:[], secLog:{}, secLast:{}, readyAt:{}, mastered:{}, known:{}, mist:{}, rev:{}, revTotal:0, ach:{}, streak:0, best:0, last:0, cp:{}, time:{}, days:{},
+  return {v:5, qt:{}, resetAt:0, plan:{lastMixed:null, since:null}, xp:0, tick:0, q:{}, hist:{}, completed:[], secLog:{}, secLast:{}, readyAt:{}, mastered:{}, known:{}, mist:{}, rev:{}, revTotal:0, ach:{}, streak:0, best:0, last:0, cp:{}, time:{}, days:{},
           settings:{shuffle:true, font:"m", autoNext:false}, notes:[], sel:Object.fromEntries(BLOCKS.map(b => [b.key, b.stages[0]]))};
 }
 function migrate(d){
@@ -1173,6 +1173,23 @@ function migrate(d){
   splitInterp(s);
   applyKnown(s);
   s.page = {}; s.v = 5; return s;
+}
+/* progress from another tab or device is merged question by question (the newest answer wins), so an older copy can never undo a mistake you already moved on */
+const qStamp = (s, id) => { const m = (s.mist||{})[id], r = (s.rev||{})[id]; return Math.max((s.qt||{})[id] || 0, (m && m.t) || 0, (r && r.t) || 0, (r && r.seen) || 0); };
+function mergeAnswers(into, from){
+  let n = 0;
+  if ((from.resetAt||0) > (into.resetAt||0)){   // a reset or an import replaces everything older than itself
+    const mine = {q:into.q, mist:into.mist, rev:into.rev, qt:into.qt, resetAt:into.resetAt, revTotal:into.revTotal};
+    ["q","mist","rev","qt"].forEach(k => into[k] = Object.assign({}, from[k])); into.xp = from.xp; into.resetAt = from.resetAt; from = mine; }
+  const reset = into.resetAt || 0; into.qt = into.qt || {};
+  new Set(["q","mist","rev","qt"].flatMap(k => Object.keys(from[k] || {}))).forEach(id => {
+    const t = qStamp(from, id);
+    if (t <= reset || t <= qStamp(into, id)) return;
+    ["q","mist","rev"].forEach(k => { if (from[k] && id in from[k]) into[k][id] = from[k][id]; else delete into[k][id]; });
+    into.qt[id] = t; n++;
+  });
+  if ((from.resetAt||0) === reset){ into.xp = Math.max(into.xp||0, from.xp||0); into.revTotal = Math.max(into.revTotal||0, from.revTotal||0); }
+  return n;
 }
 let S = migrate(load());
 
@@ -1538,7 +1555,7 @@ function record(q, correct){
     if (back){ delete S.rev[q.id]; moved = "down"; }
     S.mist[q.id] = {t:Date.now(), w:(prevW||0) + 1};
   }
-  S.q[q.id] = r; S.last = Date.now();
+  S.q[q.id] = r; S.last = Date.now(); (S.qt = S.qt || {})[q.id] = S.last;
   const hr = new Date().getHours(); if (hr >= 23) S.owl = 1; if (hr >= 4 && hr < 8) S.bird = 1;
   if (q.stage){ reviewTrack(q.stage, correct); const L = S.secLog[q.stage] = S.secLog[q.stage] || []; L.push(!!correct); if (L.length > 30) L.splice(0, L.length - 30);
     S.secIds = S.secIds || {}; const I = S.secIds[q.stage] = S.secIds[q.stage] || []; I.push({id:q.id, m:(P && P.mode) || "", t:Date.now()}); if (I.length > L.length) I.splice(0, I.length - L.length); S.secLast[q.stage] = Date.now(); }
@@ -2212,7 +2229,7 @@ function liveRate(){
 }
 /* reset one section: its answers, success rate, mistakes/revised, level and mastery check (XP, study time and achievements stay) */
 function resetSection(n){
-  secQs(n).forEach(q => { delete S.q[q.id]; delete S.mist[q.id]; delete S.rev[q.id]; });
+  secQs(n).forEach(q => { delete S.q[q.id]; delete S.mist[q.id]; delete S.rev[q.id]; (S.qt = S.qt || {})[q.id] = Date.now(); });
   [S.hist, S.histIds, S.secLog, S.secIds, S.secLast, S.readyAt, S.mastered, S.known].forEach(o => { if (o) delete o[n]; });
   delete S.cp["sec"+n]; S.completed = S.completed.filter(x => x !== n);
   save();
@@ -2379,7 +2396,7 @@ function guessed(){
     H[j >= 0 ? j : H.length - 1] = false; }
   const mr = S.mastered[q.stage] && S.mastered[q.stage].rv; if (mr && mr.length) mr[mr.length - 1] = false;
   const dd = S.days[dkey()]; if (dd && dd.r > 0){ dd.r--; dd.w++; if (dd.by && dd.by[q.stage||0]){ dd.by[q.stage||0][0] = Math.max(0, dd.by[q.stage||0][0]-1); dd.by[q.stage||0][1]++; } }
-  S.streak = 0; updateReady(q.stage);
+  S.streak = 0; (S.qt = S.qt || {})[q.id] = Date.now(); updateReady(q.stage);
   if (q.id in S.rev){ if (c.moved === "up" || c.moved === "fixed") S.revTotal = Math.max(0, (S.revTotal||1) - 1); delete S.rev[q.id]; }
   S.mist[q.id] = {t:Date.now(), w:1, g:1}; c.guessed = true; c.moved = null;
   if (P.sr) P.sr--; if (P.mode === "pairs" && P.right) P.right--; else if (P.answers && P.answers[P.i] === true) P.answers[P.i] = false;
@@ -2611,7 +2628,7 @@ function openSettings(){
 function closeModal(){ $("#modalRoot").innerHTML = ""; }
 function importData(txt){
   try { const d = JSON.parse(txt); if (!d || typeof d !== "object" || typeof d.xp !== "number" || !d.q) throw new Error("bad");
-    S = migrate(d); syncReady(); save(); closeModal(); go({name:"home"}); toast("Progress imported"); }
+    S = migrate(d); S.resetAt = Date.now(); syncReady(); save(); closeModal(); go({name:"home"}); toast("Progress imported"); }
   catch(e){ toast("That isn't a valid backup"); }
 }
 function knowClick(el){
@@ -2643,7 +2660,7 @@ function bindModal(){
       try { navigator.clipboard.writeText(t.value).then(()=>toast("Copied"), ()=>{ try{document.execCommand("copy");}catch(e){} toast("Selected: press Ctrl/Cmd+C"); }); } catch(err){ toast("Selected: press Ctrl/Cmd+C"); } }
     else if (a === "importText") importData($("#ioText").value);
     else if (a === "importFile") $("#impFile").click();
-    else if (a === "reset"){ if (el.dataset.confirm === "1"){ S = fresh(); save(); closeModal(); P = null; go({name:"home"}); toast("Progress reset"); } else { el.dataset.confirm = "1"; el.textContent = "Click again to confirm"; shakeEl(el); } }
+    else if (a === "reset"){ if (el.dataset.confirm === "1"){ S = fresh(); S.resetAt = Date.now(); save(); closeModal(); P = null; go({name:"home"}); toast("Progress reset"); } else { el.dataset.confirm = "1"; el.textContent = "Click again to confirm"; shakeEl(el); } }
   }));
   const fi = $("#impFile"); if (fi) fi.addEventListener("change", () => { const f = fi.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => importData(r.result); r.readAsText(f); });
 }
@@ -2982,6 +2999,7 @@ function cloudPush(now){
         try { adopt(JSON.parse(snap.data().state)); } catch(e){}
         return;
       }
+      if (snap.exists){ try { if (mergeAnswers(S, migrate(JSON.parse(snap.data().state)))){ syncReady(); localStorage.setItem(KEY, JSON.stringify(S)); header(); } } catch(e){} }
       return progRef().set({state: JSON.stringify(S), savedAt: S.savedAt || Date.now(), email: CLOUD.user.email, xp: S.xp}).then(() => lbPush());
     }).catch(e => console.warn("cloud save failed", e && e.code));
   now ? go_() : (CLOUD.timer = setTimeout(go_, 1500));
@@ -2989,10 +3007,14 @@ function cloudPush(now){
 function mergeAch(into, from){ Object.entries(from || {}).forEach(([k, t]) => { if (!into[k] || t < into[k]) into[k] = t; }); return into; }
 function adopt(state){
   CLOUD.pulling = true;
-  const mine = S.ach || {};
-  S = migrate(state); S.ach = mergeAch(S.ach || {}, mine); S.uid = CLOUD.user.uid; syncReady();
+  const mine = S.ach || {}, before = S;
+  S = migrate(state); S.ach = mergeAch(S.ach || {}, mine);
+  const kept = before.uid === CLOUD.user.uid ? mergeAnswers(S, before) : 0;   // answers only this device had
+  if (kept) S.savedAt = Date.now();
+  S.uid = CLOUD.user.uid; syncReady();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
   CLOUD.pulling = false; header();
+  if (kept) cloudPush();
   if (V.name === "quiz" || V.name === "practice") return;   // never pull someone out of a question they're answering
   P = null; quietRender();
 }
@@ -3030,7 +3052,9 @@ function signOut(){
 addEventListener("storage", e => {
   if (e.key !== KEY || !e.newValue) return;
   try { const d = JSON.parse(e.newValue); if ((d.savedAt || 0) <= (S.savedAt || 0)) return;
-    const mine = S.ach || {}; S = migrate(d); S.ach = mergeAch(S.ach || {}, mine); syncReady(); memStore = e.newValue; header();
+    const mine = S.ach || {}, before = S; S = migrate(d); S.ach = mergeAch(S.ach || {}, mine);
+    if (before.uid === S.uid) mergeAnswers(S, before);
+    syncReady(); memStore = JSON.stringify(S); header();
     if (V.name !== "quiz" && V.name !== "practice") quietRender();
   } catch(err){}
 });
@@ -3056,6 +3080,7 @@ function initCloud(){
     if (document.visibilityState === "hidden") cloudPush(true); else cloudPull(false);
   });
   addEventListener("pagehide", () => cloudPush(true));
+  addEventListener("pageshow", e => { if (e.persisted) location.reload(); });   // a page brought back by the browser's arrows holds old progress
 }
 
 if (!S.achInit){ checkAch(true); S.achInit = 1; }
