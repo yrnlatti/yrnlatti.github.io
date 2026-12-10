@@ -1228,7 +1228,7 @@ const stageTried = n => stageOf(n).questions.filter(q => S.q[q.id] && S.q[q.id].
 const goalMet = n => stageOf(n).questions.filter(q => S.q[q.id] && S.q[q.id].s && !inert(S.q[q.id])).length >= PRACT_MIN && !topicStats(n).some(t => t.status === "weak");
 
 /* ---------- section levels: Practiced → Ready → Mastered (→ Needs review) ---------- */
-// Practiced = at least 20 questions tried here and no weak topic (every topic at 80%+ of all its answers).
+// Practiced = at least 20 questions tried here and no weak topic (80%+ in every topic, one wrong answer forgiven).
 // Ready     = all five checks below pass.
 // Mastered  = Ready, then ≥ 12/15 on a mastery check taken at least one day after becoming Ready.
 // Review    = Mastered, but not practiced for 7 days or more than 5 revised mistakes are due.
@@ -1335,7 +1335,7 @@ function sectionChecks(n, real){   // real = ignore the "I know this" marks (XP 
      detail: seen < needSeen ? `${seen} of ${qs.length} seen (${needSeen} needed for Ready)` : thin.length ? `${thin.length} topic${thin.length===1?"":"s"} tried < 2×` : `${seen}/${qs.length} seen, every topic 2×`},
     // a section you have not started yet has nothing to tick: these two only pass once you have answered something here
     {k:"topics", ok: seen > 0 && !weak.length, label:"No weak topic",
-     detail: !seen ? "no answers yet" : weak.length ? `weak: ${weak.slice(0,2).join(", ")}${weak.length>2?"…":""}` : `all topics ≥ ${Math.round(LV.topicAcc*100)}%`},
+     detail: !seen ? "no answers yet" : weak.length ? `weak: ${weak.slice(0,2).join(", ")}${weak.length>2?"…":""}` : "no weak topic"},
     {k:"mist", ok: seen > 0 && mist <= LV.maxMist && revising <= LV.maxRev, label:"Mistakes", detail: !seen ? "no answers yet" : `${mist} open · ${revising} revising (max ${LV.maxMist} each)`},
     {k:"guess", ok: true, label:"Guesses count as wrong", detail:"applied"}
   ];
@@ -1382,9 +1382,9 @@ function topicStats(n){
   const T = {};
   stageOf(n).questions.forEach(q => { const t = T[q.topic] = T[q.topic] || {name:q.topic, qs:[], seen:0, c:0, w:0, now:0}; t.qs.push(q);
     const r = S.q[q.id]; if (r && r.s){ const x = qcw(q.id); t.seen++; t.c += x.c; t.w += x.w; if (r.st > 0) t.now++; } });
-  // judged on ALL your answers in the topic (right ÷ all answers), so one slip doesn't flip a topic to weak
+  // judged on ALL your answers in the topic, leaving one wrong answer out, so a single slip never flips a topic to weak
   return Object.values(T).map(t => { const a = t.c + t.w; t.answers = a; t.pct = a ? Math.round(100 * t.c / a) : null;
-    t.status = a < LV.topicMin ? "new" : t.c / a < LV.topicAcc ? "weak" : "ok"; return t; })
+    t.status = a < LV.topicMin ? "new" : t.c / (a - 1) < LV.topicAcc ? "weak" : "ok"; return t; })   // one wrong answer is always forgiven
     .sort((x, y) => ({weak:0, new:1, ok:2}[x.status] - {weak:0, new:1, ok:2}[y.status]) || (x.pct ?? 101) - (y.pct ?? 101));
 }
 const MODE_NAME = {stage:"Section practice", review:"Mistakes / Revised review", today:"Today's session", fast:"Quick test", mockfinal:"Mock final exam", mixed:"Mixed test", mock:"Past exam", cp:"Block review", seccheck:"Mastery check", topic:"Topic practice", pairs:"Confusing pairs"};
@@ -1404,7 +1404,7 @@ function openTopics(n){
   const lbl = {weak:"Weak", new:"Not enough answers", ok:"OK"};
   $("#modalRoot").innerHTML = `<div class="modal" data-act="closeModal"><div class="card topics" onclick="event.stopPropagation()" role="dialog" aria-label="Topics">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0;font-size:1.2em">Topics in ${esc(st.short)}</h2><button class="round" data-act="closeModal" aria-label="Close">✕</button></div>
-    <p class="muted" style="margin:8px 0 14px;font-size:.9em">A topic is <b style="color:var(--red)">weak</b> when fewer than ${Math.round(LV.topicAcc*100)}% of all your answers in it are right (after at least ${LV.topicMin} answers). One wrong answer won't make it weak; practice it and every right answer pulls it back up to green.</p>
+    <p class="muted" style="margin:8px 0 14px;font-size:.9em">A topic is <b style="color:var(--red)">weak</b> when it is still under ${Math.round(LV.topicAcc*100)}% after we forgive one wrong answer (and you have at least ${LV.topicMin} answers in it). So one slip never counts against you. Practice a weak topic and right answers bring it back to green.</p>
     ${weak.length ? `<button class="btn" style="width:100%;justify-content:center;margin-bottom:12px" data-act="topicPractice" data-stage="${n}" data-topic="__weak">Practice all ${weak.length} weak topic${weak.length===1?"":"s"} →</button>` : `<div class="tp-allok">✓ No weak topics in this section</div>`}
     <div style="display:flex;justify-content:flex-end;margin:0 0 12px">${knowBtn(n)}</div>
     <div class="tplist">${ts.map(t => { const k = knownTopic(n, t.name); return `<div class="tprow st-${k ? "ok" : t.status}">
@@ -1432,7 +1432,7 @@ function nextStepText(n){
   if (lv === "ready"){ const at = checkUnlockAt(n);
     return Date.now() >= at ? "Ready. Take the 15-question mastery check (12/15 to pass)." : `Ready. The mastery check unlocks ${new Date(at).toLocaleString("en-GB",{weekday:"short",hour:"2-digit",minute:"2-digit"})}.`; }
   const first = sectionChecks(n).checks.find(c => !c.ok);
-  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Try at least ${PRACT_MIN} questions here with every topic at ${Math.round(LV.topicAcc*100)}%+ to reach Practiced (${Math.min(stageTried(n), PRACT_MIN)}/${PRACT_MIN} tried).`;
+  return lv === "practiced" ? `Practiced. Next: Ready — ${first ? first.label.toLowerCase() + ": " + first.detail : ""}` : `Try at least ${PRACT_MIN} questions here with no weak topic to reach Practiced (${Math.min(stageTried(n), PRACT_MIN)}/${PRACT_MIN} tried).`;
 }
 function readyCelebrate(n){
   addXP(75, "Section ready"); FX.confetti = 110;
@@ -1973,7 +1973,7 @@ function homeHTML(){
   const mk = S.cp.mock || {}, mk2 = S.cp.mock2 || {}, mx = S.cp.mixed || {}, p1 = PAPER(1).length, p2 = PAPER(2).length;
   const menus = `<div class="stack" style="gap:18px;min-width:0">
     <div class="menu"><h2 class="sec">Learn</h2><div class="mlist learnrow">
-      ${menuItem("lessons", icon.lessons, "Lessons", `One lesson per slide deck, in class order: read, then practice every topic to 80% · ${done}/${STAGES.length} done`)}
+      ${menuItem("lessons", icon.lessons, "Lessons", `One lesson per slide deck, in class order: read, then practice until no topic is weak · ${done}/${STAGES.length} done`)}
       ${menuItem("glossary", icon.gloss, "Glossary", `${GLOSS.length} key terms from the lessons, searchable`)}
       ${menuItem("ach", icon.trophy, "Titles & achievements", `${achGot()}/${ACH.length} achievements · ${RANKS.length} titles to earn`)}
     </div></div>
@@ -2232,7 +2232,7 @@ function quizTop(){
     if (sectionChecks(P.stage).ready){ const nx = stageOf(P.stage+1);   // shown only once all three requirements are met
       top += `<div class="banner"><div>✓ <strong>All 3 requirements met.</strong> ${nx?"You can go on to the next lesson.":"That was the last section."}</div>${nx?`<button class="btn" data-act="lesson" data-stage="${P.stage+1}">Next lesson →</button>`:`<button class="btn" data-act="home">Home →</button>`}</div>`; }
     /* level line removed here to keep the question screen compact; its buttons sit in the header row (qtopActs) */
-    return top + `<div class="goal"><span>Goal: <strong>every topic ${Math.round(LV.topicAcc*100)}%+</strong></span><span class="ratechip ${weakN ? "r-low" : tried ? "r-good" : "r-none"}" data-act="topics" data-stage="${P.stage}" role="button" tabindex="0" style="cursor:pointer" title="See topics">${weakN ? `${weakN} weak topic${weakN === 1 ? "" : "s"}` : tried ? "No weak topic" : "No answers yet"}</span><span class="segs" data-act="last20" data-stage="${P.stage}" role="button" tabindex="0" title="Your last ${GOAL_N} answers here" style="cursor:pointer">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
+    return top + `<div class="goal"><span>Goal: <strong>no weak topic</strong></span><span class="ratechip ${weakN ? "r-low" : tried ? "r-good" : "r-none"}" data-act="topics" data-stage="${P.stage}" role="button" tabindex="0" style="cursor:pointer" title="See topics">${weakN ? `${weakN} weak topic${weakN === 1 ? "" : "s"}` : tried ? "No weak topic" : "No answers yet"}</span><span class="segs" data-act="last20" data-stage="${P.stage}" role="button" tabindex="0" title="Your last ${GOAL_N} answers here" style="cursor:pointer">${segs.join("")}</span>${streakHTML()}${liveRate()}<span class="right">${stageSeen(P.stage)}/${s.questions.length} of this section's questions seen</span></div>`;
   }
   if (P.mode === "pairs") return `<div class="goal"><span><strong>Confusing pairs</strong> · ${P.right}/${P.n} right this session</span>${streakHTML()}${liveRate()}<span class="right">${P.pool.length} look-alike questions</span></div>`;
   const segs = P.list.map((_,i) => `<span class="seg ${P.feedback ? (P.answers[i]===true?"g":P.answers[i]===false?"r":"") : (P.picks[i]!=null?"p":"")}"></span>`).join("");
