@@ -262,12 +262,11 @@ h2.sec{font-size:.78em;margin:6px 0 10px 4px;font-weight:700;letter-spacing:.16e
 .rhead h2{margin:0;font-size:1.4em;letter-spacing:-.02em}
 .rhead .sub{color:var(--muted);font-size:1em}
 .rhead .rdone{margin-left:auto;font-weight:800;white-space:nowrap;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
-.rhead .chev2{color:var(--muted);transition:transform .35s var(--ease);font-size:1.1em;line-height:1}
-.rblock.folded .chev2{transform:rotate(-90deg)}
-.rbody{display:grid;grid-template-rows:1fr;transition:grid-template-rows .45s var(--ease);overflow:hidden}
+.rhead .chev2{color:var(--muted);transition:transform .55s var(--ease);font-size:1.1em;line-height:1}
+.rblock.folded .chev2,.rblock.folding .chev2{transform:rotate(-90deg)}
+.rbody{display:flow-root;overflow:hidden}
 .rbody > *{min-height:0}
 /* closed block: header plus the selected section's checks only, no roadmap path and no buttons */
-.rblock.folded .rbody{display:block}
 .rblock.folded .rtrack,.rblock.folded .stagecard .caps,.rblock.folded .stagecard .muted,.rblock.folded .stagecard .acts,.rblock.folded .lvnext{display:none}
 .rblock.folded .stagecard{margin-top:12px;padding:14px 16px;gap:10px}
 .rblock.folded .stagecard h3{margin:0;font-size:1em}
@@ -2384,7 +2383,7 @@ function act(el){
   if (a === "wmode"){ V.wmode = el.dataset.m; render(true); return; }
   if (a === "wshift"){ V.woff = Math.min(0, (V.woff||0) + (+el.dataset.dir)); V.wsel = null; render(true); return; }
   if (a === "sel"){ S.sel[el.dataset.block] = n; save(); render(true); }
-  else if (a === "fold"){ S.fold = S.fold || {}; S.fold[el.dataset.block] = !S.fold[el.dataset.block]; save(); el.closest(".rblock").classList.toggle("folded"); return; }
+  else if (a === "fold"){ S.fold = S.fold || {}; S.fold[el.dataset.block] = !S.fold[el.dataset.block]; save(); foldBlock(el.closest(".rblock"), S.fold[el.dataset.block]); return; }
   else if (a === "page"){ const b = BLOCKS.find(x=>x.key===el.dataset.block), per = innerWidth < 720 ? 3 : 99; S.page = S.page || {};
     const cur = S.page[b.key] != null ? S.page[b.key] : Math.floor(b.stages.indexOf(S.sel[b.key]||b.stages[0]) / per);
     S.page[b.key] = Math.max(0, Math.min(Math.ceil(b.stages.length/per)-1, cur + (+el.dataset.dir))); save(); render(true); }
@@ -2515,6 +2514,37 @@ function renderNotebook(){
       <textarea data-nact="edit" placeholder="${n.q?"Add your own note…":""}" rows="2">${esc(n.text||"")}</textarea></div>`; }).join("")
     : `<div class="nbempty">${(S.notes||[]).length ? "No notes match." : "Nothing here yet.<br>Write a note above, or save a question while you practice."}</div>`;
   document.querySelectorAll("#nbList textarea").forEach(ta => { const fit = () => { ta.style.height = "auto"; ta.style.height = (ta.scrollHeight+2) + "px"; }; fit(); ta.addEventListener("input", fit); });
+}
+/* topic blocks open and close with the same gliding motion as the notebook */
+function foldBlock(blk, shut){
+  if (blk._stop) blk._stop();   // a second click finishes the running one first
+  if (RM || !blk.animate){ blk.classList.toggle("folded", shut); return; }
+  const body = blk.querySelector(".rbody"), card = blk.querySelector(".stagecard");
+  const glide = "cubic-bezier(.22,1,.36,1)", spring = "cubic-bezier(.34,1.4,.64,1)", anims = [];
+  let timer;
+  const play = (el, frames, o) => anims.push(el.animate(frames, Object.assign({easing:glide, fill:"backwards"}, o)));
+  const clear = () => { anims.splice(0).forEach(a => a.cancel()); };
+  const box = () => [body.offsetHeight, card.offsetHeight, card.getBoundingClientRect().top - body.getBoundingClientRect().top];
+  const hidden = ".stagecard .caps,.stagecard .muted,.stagecard .acts,.lvnext";
+  const morph = () => {
+    const [h0, c0, t0] = box();
+    clear(); blk.classList.remove("folding"); blk.classList.toggle("folded", shut);
+    const [h1, c1, t1] = box();
+    play(body, [{height:h0+"px"}, {height:h1+"px"}], {duration:560});
+    play(card, [{height:c0+"px", transform:`translateY(${t0-t1}px)`, overflow:"hidden"}, {height:c1+"px", transform:"none", overflow:"hidden"}], {duration:560});
+    if (shut) return;
+    play(blk.querySelector(".rtrack"), [{opacity:0}, {opacity:1}], {duration:420, delay:60});
+    blk.querySelectorAll(".rtrack .rn,.rtrack .rarrow").forEach((el, i) =>
+      play(el, [{opacity:0, transform:"translateY(16px) scale(.8)"}, {opacity:1, transform:"none"}], {duration:480, delay:100 + i*55, easing:spring}));
+    blk.querySelectorAll(hidden).forEach((el, i) =>
+      play(el, [{opacity:0, transform:"translateY(10px)"}, {opacity:1, transform:"none"}], {duration:420, delay:180 + i*50}));
+  };
+  blk._stop = () => { clearTimeout(timer); clear(); blk.classList.remove("folding"); blk.classList.toggle("folded", shut); blk._stop = null; };
+  if (!shut) return morph();
+  blk.classList.add("folding");   // the path and buttons fade out first, then the block glides shut
+  blk.querySelectorAll(".rtrack," + hidden).forEach(el =>
+    play(el, [{opacity:1, transform:"none"}, {opacity:0, transform:"translateY(-10px) scale(.97)"}], {duration:180, easing:"ease-in", fill:"forwards"}));
+  timer = setTimeout(morph, 180);
 }
 (function bindNotebook(){
   $("#nbToggle").addEventListener("click", e => { e.stopPropagation(); openNotebook(true, true); });
