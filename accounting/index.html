@@ -977,6 +977,19 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .lbrow[data-act="lbProfile"]:hover{transform:translateY(-1px);border-color:rgba(139,104,255,.45);background:rgba(139,104,255,.08)}
 .lbprof{width:min(560px,94vw);position:relative;margin:auto}
 .lbprof-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;position:relative;z-index:1}
+/* phones: the section names get the full width; arrows and the exam flag sit on a row underneath */
+@media (max-width:719px){
+  .rtrack.paged,.rtrack.dense{grid-template-columns:36px minmax(0,1fr) 36px;grid-template-areas:"nodes nodes nodes" "prev flag next";gap:14px 8px}
+  .rtrack .rnodes{grid-area:nodes}
+  .rtrack .rnodes::before{right:var(--first)}
+  .rtrack.paged .rn,.rtrack.dense .rn{min-width:0;padding:0 3px}
+  .rtrack.paged .rn .nm,.rtrack.dense .rn .nm{font-size:.76em;overflow-wrap:break-word}
+  .rtrack.paged .rarrow,.rtrack.dense .rarrow{width:36px;height:36px;margin:0;align-self:center}
+  .rtrack .rarrow[data-dir="-1"]{grid-area:prev}
+  .rtrack .rarrow[data-dir="1"]{grid-area:next}
+  .rtrack .rflag{grid-area:flag;flex-direction:row;justify-content:center;align-items:center;gap:10px}
+  .rtrack.paged .rflag .nm,.rtrack.dense .rflag .nm{margin:0;font-size:.84em}
+}
 /* Financial Accounting: theory cards and journal-entry exercises */
 .fxhome .fxh{margin-bottom:12px}
 .fxcard h2{margin:0 0 10px}
