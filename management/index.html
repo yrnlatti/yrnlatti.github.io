@@ -1718,6 +1718,8 @@ function hlPaintBlock(el){
 }
 const paintHL = () => document.querySelectorAll(HL_SEL).forEach(hlPaintBlock);
 let hlPending = null, hlBtn = null;
+const quickHL = () => S.settings.quickHL !== false;
+let hlDown = false, hlTouch = false;   // is a finger or the mouse still selecting?
 function hlShow(label){
   if (!hlBtn){ hlBtn = document.createElement("button"); hlBtn.className = "hlbtn"; hlBtn.type = "button"; document.body.appendChild(hlBtn);
     hlBtn.addEventListener("pointerdown", e => e.preventDefault());   // keeps the text selected while you press
@@ -1736,7 +1738,9 @@ function hlPick(){
     if (el.textContent.slice(a, b).trim()) parts.push({el, a, b});
   });
   if (!parts.length){ hlHide(); return; }
-  hlPending = {parts}; hlShow("🖍 Highlight");
+  hlPending = {parts};
+  if (!quickHL()) hlShow("🖍 Highlight");
+  else if (!hlDown) hlApply();   // while you are still dragging, wait: letting go calls this again
 }
 function hlApply(){
   if (!hlPending) return; S.hl = S.hl || {};
@@ -1752,14 +1756,21 @@ function hlApply(){
   window.getSelection().removeAllRanges(); hlHide(); save();
 }
 let hlTimer = 0;
-document.addEventListener("selectionchange", () => { clearTimeout(hlTimer); hlTimer = setTimeout(hlPick, 150); });
+// on a phone the selection handles can still be moving after the finger lifts, so quick highlight waits until the selection rests
+const hlSoon = () => { clearTimeout(hlTimer); hlTimer = setTimeout(hlPick, !quickHL() ? 150 : hlTouch ? 900 : 200); };
+document.addEventListener("selectionchange", hlSoon);
+document.addEventListener("mousedown", e => { if (e.button === 0){ hlDown = true; } });
+document.addEventListener("touchstart", () => { hlDown = true; hlTouch = true; clearTimeout(hlTimer); }, {passive:true});
+["mouseup","touchend","touchcancel","dragend","contextmenu"].forEach(t => document.addEventListener(t, () => { hlDown = false; const sel = window.getSelection(); if (quickHL() && sel && !sel.isCollapsed) hlSoon(); }, {passive:true}));
+window.addEventListener("blur", () => { hlDown = false; });
 document.addEventListener("click", e => {
   if (e.target.closest(".hlbtn")) return;
   const m = e.target.closest("mark.uh"), sel = window.getSelection();
   if (sel && !sel.isCollapsed) return;
   if (!m){ if (hlPending && hlPending.remove) hlHide(); return; }
   const el = m.closest(HL_SEL); if (!el) return;
-  hlPending = {remove:true, parts:[{el, a:+m.dataset.a, remove:true}]}; hlShow("✕ Remove highlight");
+  hlPending = {remove:true, parts:[{el, a:+m.dataset.a, remove:true}]};
+  if (quickHL()) hlApply(); else hlShow("✕ Remove highlight");
 });
 
 function render(keepScroll){
@@ -2008,7 +2019,7 @@ function lessonHTML(n){
     <article class="card lesson"><h1 class="lt">${esc(s.title)}</h1>
       <div class="topics"><b>Topics:</b> ${s.topics.map(esc).join(" · ")}</div>
       ${s.parts.length > 1 ? `<div class="jump">${s.parts.map((p,i)=>`<a href="#" data-jump="${i}">${sessLabel(p.sessions)} · ${esc(p.short)}</a>`).join("")}</div>` : ""}
-      <div class="kwnote">🖍 Select any text to highlight it. Tap a highlight to remove it.</div>
+      <div class="kwnote">🖍 ${quickHL() ? "Select any text and it is highlighted. Tap a highlight to remove it." : "Select any text, then press Highlight. Tap a highlight to remove it."}</div>
       ${s.parts.map(partHTML).join("")}
       <div class="traps"><h2>Typical traps</h2>${traps.map(t=>`<p>${plain(t)}</p>`).join("")}</div></article>
     <div class="card cta"><div>Practice this section: <strong>${esc(s.title)}</strong> · ${s.questions.length} questions</div><button class="btn" data-act="practice" data-stage="${n}">Practice →</button></div>
@@ -2490,6 +2501,7 @@ function openSettings(){
     <div class="row"><div>Auto-advance to the next question<div class="faint" style="font-size:.8em">After a correct answer, move on by itself. Wrong answers wait so you can read the explanation.</div></div><button class="switch ${S.settings.autoNext?"on":""}" data-act="toggleAutoNext" aria-label="Toggle auto-advance"><i></i></button></div>
     ${S.settings.autoNext ? `<div class="row"><div>Auto-advance speed<div class="faint" style="font-size:.8em">How long to wait before the next question</div></div><div class="seg3">${[["slow","Slow","0.45s"],["medium","Medium","0.3s"],["fast","Really fast","0.1s"]].map(([k,l,t])=>`<button class="spd ${(S.settings.autoSpeed||"medium")===k?"on":""}" data-act="autoSpeed" data-s="${k}">${l}<small>${t}</small></button>`).join("")}</div></div>` : ""}
     <div class="row"><div>Shuffle answer options<div class="faint" style="font-size:.8em">New order every time a question appears</div></div><button class="switch ${S.settings.shuffle?"on":""}" data-act="toggleShuffle" aria-label="Toggle shuffle"><i></i></button></div>
+    <div class="row"><div>Quick highlight<div class="faint" style="font-size:.8em">Selecting text highlights it straight away, and one tap removes it</div></div><button class="switch ${quickHL()?"on":""}" data-act="toggleQuickHL" aria-label="Toggle quick highlight"><i></i></button></div>
     <div class="row"><div>Fast learn<div class="faint" style="font-size:.8em">A mistake you get right once goes straight to Learned, skipping the Revised step</div></div><button class="switch ${S.settings.fastLearn?"on":""}" data-act="toggleFastLearn" aria-label="Toggle fast learn"><i></i></button></div>
     <div class="row"><div>Font size</div><div class="seg3">${["s","m","l"].map(k=>`<button class="${f===k?"on":""}" data-act="font" data-f="${k}">${k==="s"?"Small":k==="m"?"Medium":"Large"}</button>`).join("")}</div></div>
     <div class="row" style="display:block"><div style="margin-bottom:8px">Backup</div>
@@ -2519,6 +2531,7 @@ function bindModal(){
     else if (a === "toggleAutoNext"){ S.settings.autoNext = !S.settings.autoNext; save(); if (!S.settings.autoNext) cancelAuto(); openSettings(); toast(S.settings.autoNext ? "Auto-advance on" : "Auto-advance off"); }
     else if (a === "lbToggle"){ S.settings.lbHide = !S.settings.lbHide; save(); lbPush(); openSettings(); toast(S.settings.lbHide ? "Hidden from the leaderboard" : "You're on the leaderboard"); }
     else if (a === "lbSaveName"){ const v = ($("#lbNameIn").value || "").replace(/\s+/g, " ").trim().slice(0, 40); S.settings.lbName = v; S.settings.lbNameAt = Date.now(); save(); lbPush(); profRef().set({lbName: v, at: S.settings.lbNameAt}).catch(() => {}); openSettings(); toast("Leaderboard name saved"); }
+    else if (a === "toggleQuickHL"){ S.settings.quickHL = !quickHL(); save(); render(); openSettings(); toast(quickHL() ? "Quick highlight on" : "Quick highlight off"); }
     else if (a === "toggleFastLearn"){ S.settings.fastLearn = !S.settings.fastLearn; save(); render(); openSettings(); toast(S.settings.fastLearn ? "Fast learn on" : "Fast learn off"); }
     else if (a === "toggleShuffle"){ S.settings.shuffle = !S.settings.shuffle; save(); openSettings(); }
     else if (a === "autoSpeed"){ S.settings.autoSpeed = el.dataset.s; save(); openSettings(); }
