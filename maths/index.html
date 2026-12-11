@@ -48,10 +48,6 @@ a{color:inherit}
 .bgfx .b1,.bgfx .b2{will-change:opacity}
 .bgfx .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.06) 1px,transparent 1.3px);background-size:26px 26px;-webkit-mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 10%,transparent 75%);mask-image:radial-gradient(ellipse 80% 70% at 50% 30%,#000 10%,transparent 75%)}
 .bgfx canvas{position:absolute;inset:0;width:100%;height:100%}
-.cursorlight{position:fixed;left:0;top:0;width:640px;height:640px;margin:-320px 0 0 -320px;border-radius:50%;pointer-events:none;z-index:-1;background:radial-gradient(circle,rgba(186,241,252,.13),rgba(169,239,253,.06) 35%,transparent 65%);opacity:0;transition:opacity .6s;will-change:transform}
-body.pointer .cursorlight{opacity:0}
-.cursorlight{display:none}
-@media (hover:none){.cursorlight{display:none}}
 
 .wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 @media (min-width:721px){.wrap{padding-left:28px;padding-right:28px}}
@@ -1050,7 +1046,6 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="dots"></div><canvas id="stars"></canvas></div>
-<div class="cursorlight" id="cursorLight" aria-hidden="true"></div>
 <header class="top">
   <div class="wrap">
     <div class="hrow">
@@ -1700,20 +1695,6 @@ function showAch(a){
 }
 const fxOpen = () => !!document.querySelector("#fxRoot .lvlup");
 
-/* ---------- light that follows the cursor ---------- */
-const GLOW = ".card,.mlist,.tile,.stagecard,.hero-card,.mfun,.opt,.mitem2";
-let lit = [];
-let glowEv = null;
-function glowFrame(){
-  const e = glowEv; glowEv = null; if (!e) return;
-  const els = []; let el = e.target && e.target.closest ? e.target.closest(GLOW) : null;
-  while (el){ if (el.matches(".opt") || !el.querySelector(".opt")) els.push(el); el = el.parentElement && el.parentElement.closest(GLOW); }  // question cards stay still: only the option under the cursor glows
-  const rects = els.map(x => x.getBoundingClientRect());          // read everything first...
-  lit.forEach(x => { if (!els.includes(x)){ x.style.removeProperty("--mx"); x.style.removeProperty("--my"); } });
-  els.forEach((x, i) => { x.style.setProperty("--mx", (e.clientX - rects[i].left) + "px"); x.style.setProperty("--my", (e.clientY - rects[i].top) + "px"); });   // ...then write
-  lit = els;
-  setHot(e.target);
-}
 /* light-up that does not depend on the browser's own :hover: the option / menu item under the cursor gets .hot */
 let HOT = null;
 function setHot(t){
@@ -1725,8 +1706,7 @@ document.addEventListener("pointerleave", () => { if (HOT){ HOT.classList.remove
 document.addEventListener("pointermove", e => {
   if (!document.body.classList.contains("pointer")) document.body.classList.add("pointer");
   CUR.tx = e.clientX; CUR.ty = e.clientY;
-  if (!glowEv) requestAnimationFrame(glowFrame);
-  glowEv = e;
+  setHot(e.target);
 }, {passive:true});
 document.addEventListener("pointerleave", () => document.body.classList.remove("pointer"));
 const CUR = {x:innerWidth/2, y:innerHeight/3, tx:innerWidth/2, ty:innerHeight/3};
