@@ -1061,6 +1061,12 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .fxmcd{margin:6px 0}
 .fxmcd>summary{cursor:pointer;font-size:.9em;opacity:.7;padding:8px 2px}
 
+/* teacher-style explanation */
+.fxsum{font-size:1.05em;font-weight:700;margin:2px 0 12px}
+.fxwork{margin:6px 0 8px;padding-left:20px;line-height:1.55}
+.fxgood{display:flex;gap:12px;margin:10px 0;line-height:1.5}
+.fxgood .fxkey{color:#34d399}
+
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2048,6 +2054,39 @@ const FA_OPTS = {
   price:{values:[["gain", "Sold above book value"], ["loss", "Sold below book value"], ["bv", "Sold at book value"]]}
 };
 
+
+/* the working shown under each transaction, derived from the exercise's own entries (so it always matches the numbers) */
+const faAmt = (x, i, acc) => { const e = x.steps[i].entry.find(t => t[1] === acc); return e ? e[2] : null; };
+const faWk = (x, i, lines) => { if (x.steps[i]) x.steps[i].work = lines.filter(Boolean); };
+const FA_WORKS = {
+  discount: x => { const p = faAmt(x, 0, "sales"), d = faAmt(x, 0, "sdisc");
+    faWk(x, 0, [`Discount: ${faM(d)} (${faFmt(d * 100 / p)}% of ${faM(p)})`, `The customer owes ${faM(p)} − ${faM(d)} = ${faM(p - d)}`, `Sales revenue is credited at the full ${faM(p)}: the discount has its own contra-revenue account`]); },
+  trade: x => { const g = faAmt(x, 0, "sales"), d = faAmt(x, 0, "tdisc");
+    faWk(x, 0, [`Gross price: ${faM(g)}`, `Trade discount: ${faM(g)} × ${faFmt(d * 100 / g)}% = ${faM(d)}`, `The customer owes ${faM(g)} − ${faM(d)} = ${faM(g - d)}; sales revenue is credited for the gross ${faM(g)}`]);
+    faWk(x, 1, [`The customer pays what they owe: ${faM(g - d)}`]); },
+  gross: x => { const t = faAmt(x, 0, "sales"), d = faAmt(x, 1, "cdt");
+    faWk(x, 0, [`Gross method: record the full price ${faM(t)}. No discount yet.`]);
+    faWk(x, 1, d != null ? [`Cash discount: ${faM(t)} × ${faFmt(d * 100 / t)}% = ${faM(d)}`, `Cash received: ${faM(t)} − ${faM(d)} = ${faM(t - d)}`, `Accounts receivable is cleared for the full ${faM(t)}`] : [`Too late for the discount: the customer pays the full ${faM(t)}`]); },
+  tradecash: x => { const g = faAmt(x, 0, "sales"), td = faAmt(x, 0, "tdisc"), n = g - td, d = faAmt(x, 1, "cdt");
+    faWk(x, 0, [`Gross price: ${faM(g)}`, `Trade discount: ${faM(td)}`, `The customer owes ${faM(g)} − ${faM(td)} = ${faM(n)}; sales revenue is credited for the gross ${faM(g)}`]);
+    faWk(x, 1, d != null ? [`Still owed on the payment day: ${faM(n)}`, `Cash discount: ${faM(n)} × ${faFmt(d * 100 / n)}% = ${faM(d)} (on what is still owed, not on the list price)`, `Cash received: ${faM(n)} − ${faM(d)} = ${faM(n - d)}`] : [`Too late for the discount: the customer pays the ${faM(n)} they owe`]); },
+  net: x => { const n = faAmt(x, 0, "sales"), late = faAmt(x, 1, "cdl");
+    if (late != null){ const t = faAmt(x, 1, "cash");
+      faWk(x, 0, [`Full price: ${faM(t)}`, `Cash discount: ${faM(late)}`, `Net method: record the sale already net: ${faM(t)} − ${faM(late)} = ${faM(n)}`]);
+      faWk(x, 1, [`The customer pays late, so the full ${faM(t)}`, `${faM(t)} − ${faM(n)} = ${faM(late)} goes to Cash Discounts Lost (it adds to revenue)`]);
+    } else { faWk(x, 0, [`Net method: assume the customer takes the discount, so record the sale already net: ${faM(n)}`, `No cash discount account on the sale date`]);
+      faWk(x, 1, [`Paid in time: the customer pays the net ${faM(n)}`, `Nothing extra to record`]); } },
+  allow: x => { const s = faAmt(x, 0, "sales"), a = faAmt(x, 1, "sallow");
+    faWk(x, 1, [`The customer keeps the goods and gets ${faM(a)} off: no inventory entry`, `Now owed: ${faM(s)} − ${faM(a)} = ${faM(s - a)}`]);
+    faWk(x, 2, [`The customer pays what is left: ${faM(s - a)}`]); },
+  ret: x => { const t = faAmt(x, 0, "sales"), r = faAmt(x, 1, "sret");
+    faWk(x, 1, [`Goods worth ${faM(r)} come back and nothing has been paid yet: reduce what the customer owes`]);
+    faWk(x, 2, [`Now owed: ${faM(t)} − ${faM(r)} = ${faM(t - r)}`]); },
+  retpaid: x => { const t = faAmt(x, 0, "sales"), d = faAmt(x, 1, "cdt"), ref = faAmt(x, 2, "sret");
+    faWk(x, 1, d != null ? [`Cash discount: ${faM(t)} × ${faFmt(d * 100 / t)}% = ${faM(d)}`, `Cash received: ${faM(t)} − ${faM(d)} = ${faM(t - d)}`] : [`Too late for the discount: the customer pays the full ${faM(t)}`]);
+    faWk(x, 2, [d != null ? `The customer really paid only ${faFmt(100 - d * 100 / t)}% of the list price, so the refund is ${faM(ref)}, not the list price` : `They paid the full price, so they get ${faM(ref)} back`, `The refund is a sales return paid in cash`]); },
+};
+
 /* seed 0 = the slide's own numbers; other seeds pick other simple ones, deterministically */
 function faMake(id, seed, o){
   const e = FA_EX.find(x => x.id === id); if (!e) return null;
@@ -2058,7 +2097,9 @@ function faMake(id, seed, o){
   /* all lists in one exercise move together when they are tuples; single numbers vary on their own */
   const v = list => list[seed ? (list.length > 1 ? 1 + Math.floor(rnd() * (list.length - 1)) : 0) : 0];
   const x = e.make(v, opts);
-  return Object.assign({id:e.id, unit:e.unit, topic:e.topic, title:e.title, src:e.src, opts, optKeys:e.opts || [], seed, intro:"", asks:[], steps:[]}, x);
+  const out = Object.assign({id:e.id, unit:e.unit, topic:e.topic, title:e.title, src:e.src, opts, optKeys:e.opts || [], seed, intro:"", asks:[], steps:[]}, x);
+  if (FA_WORKS[e.id]) FA_WORKS[e.id](out);
+  return out;
 }
 
 /* ---------- Financial Accounting: theory slide by slide, journal-entry exercises, progress ---------- */
@@ -2155,7 +2196,7 @@ function listHTML(){
 const made = () => faMake(X.id, X.seed, X.o);
 function start(id, o, seed, unit){
   const e = FA_EX.find(x => x.id === id); if (!e) return;
-  X = {id, unit:unit || null, seed:seed || 0, o:o || {}, one:X ? X.one : false, step:0, draft:"", res:null, sol:false, tries:0, done:false, peeked:false};
+  X = {tok:Date.now() + Math.random(), id, unit:unit || null, seed:seed || 0, o:o || {}, one:X ? X.one : false, step:0, draft:"", res:null, sol:false, tries:0, done:false, peeked:false};
   open("ex");
 }
 function questionHTML(x){
@@ -2182,7 +2223,7 @@ function exHTML(){
 }
 
 const presentHTML = x => x.present ? pre(x.present.map(([l, v]) => l.padEnd(34) + (v < 0 ? "(" + faFmt(-v) + ")" : faFmt(v) + " ").padStart(12)).join("\n")) : "";
-const whyList = (x, only) => { const l = x.steps.filter((s, i) => s.why && (only == null || i === only)).map(s => `<li><b>${esc(s.key)}</b>: ${md(s.why)}</li>`).concat((only == null || only === x.steps.length - 1) ? x.asks.filter(a => a.why).map(a => `<li><b>${esc(a.label)}</b>: ${md(a.why)}</li>`) : []);
+const whyList = (x, only, asksOnly) => { const l = (asksOnly ? [] : x.steps.filter((s, i) => s.why && (only == null || i === only))).map(s => `<li><b>${esc(s.key)}</b>: ${md(s.why)}</li>`).concat((only == null || only === x.steps.length - 1) ? x.asks.filter(a => a.why).map(a => `<li><b>${esc(a.label)}</b>: ${md(a.why)}</li>`) : []);
   return l.length ? `<ul class="fxwhy">${l.join("")}</ul>` : ""; };
 
 /* ----- your own answer, line by line: green = right, red = wrong, with the reason ----- */
@@ -2221,6 +2262,25 @@ function marks(x, r, only){
   out.html = h ? `<div class="fxmarks"><div class="caps">Your answer, line by line</div>${h}</div>` : "";
   out.hasMarks = !!h; return out;
 }
+
+/* ----- the explanation, in the order a teacher gives it: who is right and who is wrong, then each transaction with its working ----- */
+const joinKeys = ks => ks.length <= 1 ? ks.join("") : ks.slice(0, -1).join(", ") + " and " + ks[ks.length - 1];
+const workList = st => st && st.work && st.work.length ? `<ul class="fxwork">${st.work.map(w => `<li>${md(w)}</li>`).join("")}</ul>` : "";
+function summaryHTML(x, r, MK){
+  if (r.ok || !r.steps.length || x.steps.length < 2) return "";
+  const ans = r.steps.filter(s => MK && MK.steps.has(s.i)), good = ans.filter(s => s.ok).map(s => s.key), bad = ans.filter(s => !s.ok).map(s => s.key);
+  const again = r.notes.some(n => n.again);
+  let t = "";
+  if (good.length) t += `${joinKeys(good)} ${good.length > 1 ? "are" : "is"} correct. `;
+  if (bad.length) t += `${joinKeys(bad)} ${bad.length > 1 ? "have" : "has"} ${again ? "the same mistake as last time" : "a mistake"}.`;
+  return t ? `<p class="fxsum">${esc(t)}</p>` : "";
+}
+function stepBlocks(x, r, MK){
+  return r.steps.map(s => { const st = x.steps[s.i], seen = MK && MK.steps.has(s.i);
+    if (s.ok){ if (!seen) return "";
+      return `<div class="fxgood"><div class="fxkey">${esc(s.key)}</div><div><b>That's correct.</b> ${st.why ? md(st.why) : ""}${workList(st)}</div></div>`; }
+    return `<div class="fxbad"><div class="fxkey">${esc(s.key)}</div>${seen ? "" : `<ul>${s.probs.map(p => `<li>${md(p)}</li>`).join("")}</ul>`}${st.why ? `<p>${md(st.why)}</p>` : ""}${workList(st)}${pre(faSolution({...x, asks:[]}, s.i))}</div>`; }).join("");
+}
 function resultHTML(x){
   const oneMode = X.one && x.steps.length > 1, only = oneMode ? X.step : null, r = X.res, lastStep = !oneMode || X.step === x.steps.length - 1;
   const nextBtn = oneMode && !lastStep && (X.sol || (r && r.ok)) ? btn("fx-next", "Next transaction →") : "";
@@ -2229,13 +2289,14 @@ function resultHTML(x){
     if (r.nothing) h += `<div class="fxverdict no">I couldn't find an answer there.</div>`;
     else if (r.ok) h += `<div class="fxverdict yes">All correct.</div>`;
     else h += `<div class="fxverdict no">Not quite.${r.numbersRight && r.notes.length ? " Right number, wrong method." : r.numbersRight ? " Your totals are right, the entries are not." : ""}</div>`;
+    h += summaryHTML(x, r, MK);
     if (MK) h += MK.html;
-    h += r.notes.map(n => `<div class="fxnote">${md(n.msg)}</div>`).join("");
+    h += r.notes.map(n => `<div class="fxnote">${md((n.again ? "**Same mistake as last time.** " : "") + n.msg)}</div>`).join("");
     if (r.bad.length && !(MK && MK.hasMarks)) h += `<ul>${r.bad.map(b => `<li><code>${esc(b.line)}</code>: ${esc(b.why)}</li>`).join("")}</ul>`;
     if (r.general.length) h += `${MK && MK.general ? "" : `<ul>${r.general.map(g => `<li>${md(g).replace(/`([^`]*)`/g, "<code>$1</code>")}</li>`).join("")}</ul>`}${x.steps.length ? `<div class="caps">Correct entries</div>${pre(faSolution({...x, asks:[]}, only))}` : ""}`;
-    h += r.steps.filter(s => !s.ok).map(s => `<div class="fxbad"><div class="fxkey">${esc(s.key)}</div>${MK && MK.steps.has(s.i) ? "" : `<ul>${s.probs.map(p => `<li>${md(p)}</li>`).join("")}</ul>`}${x.steps[s.i].why ? `<p class="muted">${md(x.steps[s.i].why)}</p>` : ""}${pre(faSolution({...x, asks:[]}, s.i))}</div>`).join("");
+    h += stepBlocks(x, r, MK);
     if (!r.nothing) h += r.totals.filter(t => !t.ok).map(t => `<div class="fxbad">${t.got === null ? `You skipped <b>${esc(t.label)}</b>. It is <b>${faFmt(t.want)}${t.unit ? " " + t.unit : ""}</b>.` : `<b>${esc(t.label)}</b>: you wrote ${faFmt(t.got)}, it is <b>${faFmt(t.want)}${t.unit ? " " + t.unit : ""}</b>.`} ${md(t.why)}${t.trap ? `<br>${md(t.trap)}` : ""}</div>`).join("");
-    if (r.ok && lastStep) h += whyList(x, only) + presentHTML(x);
+    if (r.ok && lastStep) h += whyList(x, only, true) + presentHTML(x);
   }
   if (X.sol) h += `<div class="caps">Solution</div>${pre(faSolution(x, only))}${lastStep ? presentHTML(x) : ""}${whyList(x, only)}`;
   const unitBtn = X.unit && (X.done || X.sol) && lastStep ? btn("fx-unit", "Next exercise in this section →") : "";
@@ -2253,6 +2314,7 @@ function check(){
   if (/^random( question)?[.!?]?$/.test(t)){ act("fx-random"); return; }
   const oneMode = X.one && x.steps.length > 1, only = oneMode ? X.step : null, r = faCheck(x, X.draft, only);
   X.res = r; X.sol = false;
+  { const f0 = data(); f0.rep = f0.rep || {}; r.notes.forEach(n => { const old = f0.rep[n.id]; n.again = !!(old && old.tok !== X.tok); if (!old || old.tok !== X.tok) f0.rep[n.id] = {tok:X.tok, n:((old && old.n) || 0) + 1}; }); }
   if (!r.nothing){
     X.tries++;
     const finished = !oneMode || X.step === x.steps.length - 1;
