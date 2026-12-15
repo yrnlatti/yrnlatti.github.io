@@ -1069,13 +1069,23 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 
 .fxwhat{margin:12px 0 0}
 
-/* answer area: one clear primary action, quiet secondary ones, navigation on its own line */
-.fxmain .btn{padding:12px 26px;font-size:1.02em}
-.fxsub{margin-top:8px}
-.fxsub .btn{opacity:.85}
-.fxnav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line, rgba(255,255,255,.09))}
-.fxnav .btn{justify-content:center;text-align:center}
-@media (max-width:600px){.fxnav{grid-template-columns:1fr}}
+/* answer area: one primary action, quiet extras, and a footer that says where you are */
+.fxact{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.fxact-l{display:flex;flex-wrap:wrap;gap:10px}
+.fxact-l .btn{padding:12px 28px;font-size:1.02em}
+.fxact-r{display:flex;flex-wrap:wrap;gap:4px 18px}
+.fxlink{background:none;border:0;padding:6px 0;color:inherit;opacity:.62;font:inherit;font-size:.9em;cursor:pointer;border-bottom:1px solid transparent;transition:opacity .15s,border-color .15s}
+.fxlink:hover{opacity:1;border-bottom-color:currentColor}
+.fxfoot{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;margin-top:18px;padding:10px;border:1px solid rgba(255,255,255,.08);border-radius:16px;background:rgba(255,255,255,.03)}
+.fxfb{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-weight:600;cursor:pointer;transition:background .15s,transform .15s}
+.fxfb:hover{background:rgba(255,255,255,.09);transform:translateY(-1px)}
+.fxfb.sec{opacity:.8}
+.fxpos{min-width:0;padding:0 8px}
+.fxpt{display:flex;justify-content:space-between;gap:10px;font-size:.92em;margin-bottom:7px}
+.fxpt span{opacity:.6}
+.fxbarp{height:5px;border-radius:5px;background:rgba(255,255,255,.1);overflow:hidden}
+.fxbarp i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#10b981,#34d399)}
+@media (max-width:640px){.fxfoot{grid-template-columns:1fr 1fr}.fxpos{grid-column:1 / -1;order:-1;padding:2px 4px 6px}.fxfb{justify-content:center}.fxfb.sec{grid-column:1 / -1}.fxact-l .btn{flex:1 1 auto}}
 
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -2282,7 +2292,7 @@ function slidesHTML(){
   const tag = c.tag === "book" ? `<span class="fxtag">From the book · theory only</span>` : c.tag === "repeat" ? `<span class="fxtag">Repeat · skipped</span>` : "";
   const next = THEORY[THEORY.indexOf(s) + 1], last = i === s.cards.length - 1;
   return `<div class="stack">${top("fx-theory", `${s.s === 30 ? "Ratios and multiple choice" : "Session " + (s.s === 25 ? "25–26" : s.s)} · ${/^\d/.test(c.p) ? "slide " : ""}${esc(c.p)} · card ${i + 1} of ${s.cards.length}`)}
-    <div class="fxbar"><i style="width:${100 * (i + 1) / s.cards.length}%"></i></div>
+    <div class="fxact"><i style="width:${100 * (i + 1) / s.cards.length}%"></i></div>
     <section class="card fxcard">${c.big ? `<div class="fxbig">${esc(c.big)}</div>` : ""}<h2>${esc(c.t)}</h2>${tag}${c.say ? `<div class="fxsay"><span class="fxteach">🧑‍🏫</span><p>${esc(c.say)}</p></div>` : ""}${para(c.c)}
       ${figsHTML((c.figs || []).filter(f => !f.auto))}
       ${c.ex ? `<div class="caps fxexl">Example from the slides</div>${(c.figs || []).some(f => f.auto) ? figsHTML(c.figs.filter(f => f.auto)) + `<details class="fxtext"><summary>The same example as text</summary>${pre(c.ex.join("\n"))}</details>` : pre(c.ex.join("\n"))}${walkHTML(c.walk)}` : ""}
@@ -2323,9 +2333,9 @@ function exHTML(){
       ${multi ? `<label class="fxone"><input type="checkbox" id="fxOne" ${X.one ? "checked" : ""}> One transaction at a time</label>` : ""}
       ${questionHTML(x)}<div class="faint fxsrc" id="fxWorth">${worthHTML(x)}</div></section>
     <section class="card"><textarea id="fxIn" spellcheck="false" autocomplete="off" autocapitalize="off" rows="${Math.max(6, Math.min(16, (X.one ? 1 : x.steps.length) * 4 + x.asks.length))}" placeholder="${esc(sample)}">${esc(X.draft)}</textarea>
-      <div class="fxtry fxmain">${btn("fx-check", "Check", "")}${btn("fx-sol", "Give me the solution", "ghost")}</div>
-      <div class="fxtry fxsub">${btn("fx-again", "↺ Write the question again", "ghost sm")}${btn("fx-new", "🎲 Same exercise, different numbers", "ghost sm")}</div>
-      <div class="fxnav">${btn("fx-pex", "← Previous exercise", "ghost sm")}${btn("fx-nex", "Next exercise →", "ghost sm")}${btn("fx-nsec", "Next section ⇥", "ghost sm")}</div>
+      <div class="fxact"><div class="fxact-l">${btn("fx-check", "Check", "")}${btn("fx-sol", "Show the solution", "ghost")}</div>
+        <div class="fxact-r"><button class="fxlink" data-act="fx-again">↺ Start the question over</button><button class="fxlink" data-act="fx-new">🎲 New numbers</button></div></div>
+      ${footHTML()}
       <div class="faint fxhint">Write it your way: <b>dr</b> / <b>cr</b>, account, amount, one per line${multi && !X.one ? ", with the date above each entry" : ""}. ${x.asks.length ? `Totals as <b>${esc(x.asks[0].label.toLowerCase())} = ${faFmt(x.asks[0].value)}</b>. ` : ""}“no entry” if there is none. Ctrl/⌘ + Enter checks.</div></section>
     <div id="fxResult">${resultHTML(x)}</div></div>`;
 }
@@ -2447,6 +2457,15 @@ function pool(){
 /* course order: sections 1-6, then the mock exam; next exercise / next section */
 const ORDER = () => [1,2,3,4,5,6,8].flatMap(u => FA_EX.filter(e => e.unit === u));
 const UNITS = () => [1,2,3,4,5,6,8].filter(u => FA_EX.some(e => e.unit === u));
+function footHTML(){
+  const cur = FA_EX.find(e => e.id === X.id), same = FA_EX.filter(e => e.unit === cur.unit), i = same.indexOf(cur), all = ORDER(), k = all.indexOf(cur);
+  return `<div class="fxfoot">
+    <button class="fxfb" data-act="fx-pex" title="Previous exercise">‹<span>Previous</span></button>
+    <div class="fxpos"><div class="fxpt"><b>${esc(UNIT_NAMES[cur.unit])}</b><span>exercise ${i + 1} of ${same.length}</span></div><div class="fxbarp"><i style="width:${Math.round((i + 1) / same.length * 100)}%"></i></div></div>
+    <button class="fxfb" data-act="fx-nex" title="Next exercise"><span>Next</span>›</button>
+    <button class="fxfb sec" data-act="fx-nsec" title="First exercise of the next section"><span>Next section</span>⇥</button>
+  </div>`;
+}
 function goEx(e, unitMode){ const o = {}; (e.opts || []).forEach(k => { o[k] = FA_OPTS[k].values[0][0]; }); start(e.id, o, 0, unitMode ? e.unit : null); window.scrollTo(0, 0); }
 function nextEx(step){ const l = ORDER(), i = l.findIndex(e => e.id === X.id), n = l[(i + step + l.length) % l.length]; goEx(n, !!X.unit); }
 function nextSec(){ const cur = FA_EX.find(e => e.id === X.id), us = UNITS(), u = us[(us.indexOf(cur.unit) + 1) % us.length]; goEx(FA_EX.find(e => e.unit === u), !!X.unit); toast("Next section: " + UNIT_NAMES[u]); }
