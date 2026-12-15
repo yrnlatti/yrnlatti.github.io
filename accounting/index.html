@@ -1069,6 +1069,14 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 
 .fxwhat{margin:12px 0 0}
 
+/* answer area: one clear primary action, quiet secondary ones, navigation on its own line */
+.fxmain .btn{padding:12px 26px;font-size:1.02em}
+.fxsub{margin-top:8px}
+.fxsub .btn{opacity:.85}
+.fxnav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line, rgba(255,255,255,.09))}
+.fxnav .btn:nth-child(2){margin-left:auto}
+@media (max-width:600px){.fxnav .btn:nth-child(2){margin-left:0}.fxnav .btn{flex:1 1 100%}}
+
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2191,7 +2199,7 @@ function faMake(id, seed, o){
   const x = e.make(v, opts);
   const out = Object.assign({id:e.id, unit:e.unit, topic:e.topic, title:e.title, src:e.src, opts, optKeys:e.opts || [], seed, intro:"", asks:[], steps:[]}, x);
   if (FA_WORKS[e.id]) FA_WORKS[e.id](out);
-  if (out.steps.length) out.asks = [];   /* the transactions are what is learned: no extra totals to type below them */
+  if (out.steps.length && e.unit !== 8) out.asks = [];   /* never touch the mock exam (unit 8): it asks whatever the paper asked */   /* the transactions are what is learned: no extra totals to type below them */
   return out;
 }
 
@@ -2314,7 +2322,9 @@ function exHTML(){
       ${multi ? `<label class="fxone"><input type="checkbox" id="fxOne" ${X.one ? "checked" : ""}> One transaction at a time</label>` : ""}
       ${questionHTML(x)}<div class="faint fxsrc" id="fxWorth">${worthHTML(x)}</div></section>
     <section class="card"><textarea id="fxIn" spellcheck="false" autocomplete="off" autocapitalize="off" rows="${Math.max(6, Math.min(16, (X.one ? 1 : x.steps.length) * 4 + x.asks.length))}" placeholder="${esc(sample)}">${esc(X.draft)}</textarea>
-      <div class="fxtry">${btn("fx-check", "Check", "")}${btn("fx-sol", "Give me the solution", "ghost")}${btn("fx-again", "Write the question again", "ghost")}${btn("fx-new", "Same exercise, different numbers", "ghost")}${X.unit ? btn("fx-unit", "Next exercise in this section →", "ghost") : btn("fx-random", "🎲 Random practised", "ghost")}</div>
+      <div class="fxtry fxmain">${btn("fx-check", "Check", "")}${btn("fx-sol", "Give me the solution", "ghost")}</div>
+      <div class="fxtry fxsub">${btn("fx-again", "↺ Write the question again", "ghost sm")}${btn("fx-new", "🎲 Same exercise, different numbers", "ghost sm")}</div>
+      <div class="fxnav">${btn("fx-pex", "← Previous exercise", "ghost sm")}${btn("fx-nex", "Next exercise →", "ghost sm")}${btn("fx-nsec", "Next section ⇥", "ghost sm")}</div>
       <div class="faint fxhint">Write it your way: <b>dr</b> / <b>cr</b>, account, amount, one per line${multi && !X.one ? ", with the date above each entry" : ""}. Totals as <b>net sales = 855</b>. “no entry” if there is none. Ctrl/⌘ + Enter checks.</div></section>
     <div id="fxResult">${resultHTML(x)}</div></div>`;
 }
@@ -2396,7 +2406,7 @@ function resultHTML(x){
     if (r.ok && lastStep) h += whyList(x, only, true) + presentHTML(x);
   }
   if (X.sol) h += `<div class="caps">Solution</div>${pre(faSolution(x, only))}${lastStep ? presentHTML(x) : ""}${whyList(x, only)}`;
-  const unitBtn = X.unit && (X.done || X.sol) && lastStep ? btn("fx-unit", "Next exercise in this section →") : "";
+  const unitBtn = (X.done || X.sol) && lastStep ? btn("fx-nex", "Next exercise →") + btn("fx-nsec", "Next section ⇥", "ghost") : "";
   return h || nextBtn || unitBtn ? `<section class="card fxres">${h}<div class="fxtry">${nextBtn}${unitBtn}</div></section>` : "";
 }
 
@@ -2433,6 +2443,12 @@ function pool(){
 }
 /* Practice a section: typed journal entries, never multiple choice (the exam is not multiple choice).
    Exercises not solved yet come first, with the slide's own numbers; once all are solved they come back with new numbers. */
+/* course order: sections 1-6, then the mock exam; next exercise / next section */
+const ORDER = () => [1,2,3,4,5,6,8].flatMap(u => FA_EX.filter(e => e.unit === u));
+const UNITS = () => [1,2,3,4,5,6,8].filter(u => FA_EX.some(e => e.unit === u));
+function goEx(e, unitMode){ const o = {}; (e.opts || []).forEach(k => { o[k] = FA_OPTS[k].values[0][0]; }); start(e.id, o, 0, unitMode ? e.unit : null); window.scrollTo(0, 0); }
+function nextEx(step){ const l = ORDER(), i = l.findIndex(e => e.id === X.id), n = l[(i + step + l.length) % l.length]; goEx(n, !!X.unit); }
+function nextSec(){ const cur = FA_EX.find(e => e.id === X.id), us = UNITS(), u = us[(us.indexOf(cur.unit) + 1) % us.length]; goEx(FA_EX.find(e => e.unit === u), !!X.unit); toast("Next section: " + UNIT_NAMES[u]); }
 function unit(n){
   const f = data(), pool = FA_EX.filter(e => e.unit === n); if (!pool.length){ toast("No typed exercises in this section yet"); return; }
   const fresh = pool.filter(e => !(f.ex[e.id] || {}).ok), from = fresh.length ? fresh : pool, last = X && X.unit === n ? X.id : null;
@@ -2475,6 +2491,9 @@ function act(a, el){
   else if (a === "fx-random") random();
   else if (a === "fx-mock") start("m25q1", {}, 0);
   else if (a === "fx-unit") unit(X && X.unit || +d.n || 1);
+  else if (a === "fx-nex"){ if (X.unit) unit(X.unit); else nextEx(1); }
+  else if (a === "fx-pex") nextEx(-1);
+  else if (a === "fx-nsec") nextSec();
   else if (a === "fx-drill"){ const drill = FA_DRILLS[+d.i], [id, o] = drill.ids[Math.floor(Math.random() * drill.ids.length)]; start(id, {...o}, 0); }
   else if (a === "fx-check") check();
   else if (a === "fx-sol"){ const x = made(); if (!X.done){ miss(x); X.peeked = true; } X.sol = true; X.res = null; worthShow(x); $("#fxResult").innerHTML = resultHTML(x); bindIn($("#fxResult")); $("#fxResult").scrollIntoView({behavior: RM ? "auto" : "smooth", block:"nearest"}); }
