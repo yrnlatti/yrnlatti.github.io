@@ -1067,6 +1067,8 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .fxgood{display:flex;gap:12px;margin:10px 0;line-height:1.5}
 .fxgood .fxkey{color:#34d399}
 
+.fxwhat{margin:12px 0 0}
+
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2196,16 +2198,18 @@ function listHTML(){
 const made = () => faMake(X.id, X.seed, X.o);
 function start(id, o, seed, unit){
   const e = FA_EX.find(x => x.id === id); if (!e) return;
-  X = {tok:Date.now() + Math.random(), id, unit:unit || null, seed:seed || 0, o:o || {}, one:X ? X.one : false, step:0, draft:"", res:null, sol:false, tries:0, done:false, peeked:false};
+  X = {tok:Date.now() + Math.random(), id, unit:unit || null, seed:seed || 0, o:o || {}, one:X ? X.one : true, step:0, draft:"", res:null, sol:false, tries:0, done:false, peeked:false};
   open("ex");
 }
+const srcName = t => t.replace(/\(.*$/, '').replace(/\bS(\d+)/g, 'Session $1').replace(/\bslides? /g, m => m).replace(/\s+$/, '');
 function questionHTML(x){
   const oneMode = X.one && x.steps.length > 1, steps = oneMode ? [x.steps[X.step]] : x.steps;
   const asks = (!oneMode || X.step === x.steps.length - 1) ? x.asks : [];
   return `${x.intro ? `<p>${md(x.intro)}</p>` : ""}
-    ${oneMode ? `<div class="fxstepn">Transaction ${X.step + 1} of ${x.steps.length}</div>` : ""}
-    ${steps.map(s => `<div class="fxstep"><span class="fxkey">${esc(s.key)}</span><span>${md(s.text)}</span></div>`).join("")}
-    ${asks.length ? `<div class="fxasks"><b>Also give:</b> ${asks.map(a => esc(a.label)).join(" · ")}</div>` : ""}`;
+    ${oneMode ? `<p>We'll go one transaction at a time.</p>` : ""}
+    ${steps.map((s, k) => `<div class="fxstep"><span class="fxkey">${oneMode ? "Transaction " + (X.step + 1) + " of " + x.steps.length + ", " + esc(s.key) : esc(s.key)}</span><span>${md(s.text)}</span></div>`).join("")}
+    ${asks.length ? `<div class="fxasks"><b>Also give:</b> ${asks.map(a => esc(a.label)).join(" · ")}</div>` : ""}
+    <p class="fxwhat"><b>${asks.length && !steps.length ? "What are the totals?" : "What are the entries?"}</b></p>`;
 }
 function exHTML(){
   if (!X) return listHTML();
@@ -2213,7 +2217,7 @@ function exHTML(){
   const optsRow = (x.optKeys || []).map(k => `<div class="seg3 fxseg">${FA_OPTS[k].values.map(([v, l]) => `<button class="${x.opts[k] === v ? "on" : ""}" data-act="fx-opt" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`).join("");
   const sample = x.steps.length ? (multi && !X.one ? x.steps[0].key + "\n" : "") + "dr account amount\ncr account amount" : x.asks.map(a => `${a.label.toLowerCase()} = `).join("\n");
   return `<div class="stack">${top("fx-list", esc(UNIT_NAMES[x.unit]) + (X.unit ? " · section practice" : ""))}
-    <section class="card fxcard" id="fxQ"><h2>${esc(x.title)}</h2><div class="faint fxsrc">Based on ${esc(x.src)}</div>${optsRow}
+    <section class="card fxcard" id="fxQ"><h2>Exercise (${esc(srcName(x.src))}): ${esc(x.title)}</h2>${optsRow}
       ${multi ? `<label class="fxone"><input type="checkbox" id="fxOne" ${X.one ? "checked" : ""}> One transaction at a time</label>` : ""}
       ${questionHTML(x)}<div class="faint fxsrc" id="fxWorth">${worthHTML(x)}</div></section>
     <section class="card"><textarea id="fxIn" spellcheck="false" autocomplete="off" autocapitalize="off" rows="${Math.max(6, Math.min(16, (X.one ? 1 : x.steps.length) * 4 + x.asks.length))}" placeholder="${esc(sample)}">${esc(X.draft)}</textarea>
