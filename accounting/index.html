@@ -2488,7 +2488,7 @@ function listHTML(){
 const made = () => faMake(X.id, X.seed, X.o);
 function start(id, o, seed, unit){
   const e = FA_EX.find(x => x.id === id); if (!e) return;
-  X = {tok:Date.now() + Math.random(), id, unit:unit || null, seed:seed || 0, o:o || {}, one:X ? X.one : true, chat:[], step:0, draft:"", res:null, sol:false, tries:0, done:false, peeked:false};
+  X = {tok:Date.now() + Math.random(), id, unit:unit || null, seed:seed || 0, o:o || {}, one:!!S.settings.fxOne, chat:[], step:0, draft:"", res:null, sol:false, tries:0, done:false, peeked:false};
   open("ex");
 }
 const srcName = t => t.replace(/\(.*$/, '').replace(/\bS(\d+)/g, 'Session $1').replace(/\bslides? /g, m => m).replace(/\s+$/, '');
@@ -2508,7 +2508,6 @@ function exHTML(){
   const sample = x.steps.length ? (multi && !X.one ? x.steps[0].key + "\n" : "") + "dr account amount\ncr account amount" : x.asks.map(a => `${a.label.toLowerCase()} = `).join("\n");
   return `<div class="stack">${top("fx-list", esc(UNIT_NAMES[x.unit]) + (X.unit ? " · section practice" : ""))}
     <section class="card fxcard" id="fxQ"><h2>Exercise (${esc(srcName(x.src))}): ${esc(x.title)}</h2>${optsRow}
-      ${multi ? `<label class="fxone"><input type="checkbox" id="fxOne" ${X.one ? "checked" : ""}> One transaction at a time</label>` : ""}
       ${questionHTML(x)}<div class="faint fxsrc" id="fxWorth">${worthHTML(x)}</div></section>
     <section class="card"><textarea id="fxIn" spellcheck="false" autocomplete="off" autocapitalize="off" rows="${Math.max(6, Math.min(16, (X.one ? 1 : x.steps.length) * 4 + x.asks.length))}" placeholder="${esc(sample)}">${esc(X.draft)}</textarea>
       <div class="fxact"><div class="fxact-l">${btn("fx-check", "Check", "")}${btn("fx-sol", "Show the solution", "ghost")}</div>
@@ -2734,7 +2733,8 @@ document.addEventListener("keydown", e => {
   const s = THEORY.find(x => x.s === V.s), i = V.i || 0, j = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : -1;
   if (s && j >= 0 && j < s.cards.length){ e.preventDefault(); V.i = j; render(); window.scrollTo(0, 0); }
 });
-return {view, act, bind, home, stats, unit};
+function setOne(v){ if (X){ X.one = !!v; X.step = 0; X.res = null; X.sol = false; X.tries = 0; X.draft = ""; } }
+return {view, act, bind, home, stats, unit, setOne};
 
 })();
 const stageOf = n => STAGES.find(s => s.stage === n);
@@ -3961,6 +3961,7 @@ function openSettings(){
     <div class="row"><div>Auto-advance to the next question<div class="faint" style="font-size:.8em">After a correct answer, move on by itself. Wrong answers wait so you can read the explanation.</div></div><button class="switch ${S.settings.autoNext?"on":""}" data-act="toggleAutoNext" aria-label="Toggle auto-advance"><i></i></button></div>
     ${S.settings.autoNext ? `<div class="row"><div>Auto-advance speed<div class="faint" style="font-size:.8em">How long to wait before the next question</div></div><div class="seg3">${[["slow","Slow","0.45s"],["medium","Medium","0.3s"],["fast","Really fast","0.1s"]].map(([k,l,t])=>`<button class="spd ${(S.settings.autoSpeed||"medium")===k?"on":""}" data-act="autoSpeed" data-s="${k}">${l}<small>${t}</small></button>`).join("")}</div></div>` : ""}
     <div class="row"><div>Shuffle answer options<div class="faint" style="font-size:.8em">New order every time a question appears</div></div><button class="switch ${S.settings.shuffle?"on":""}" data-act="toggleShuffle" aria-label="Toggle shuffle"><i></i></button></div>
+    <div class="row"><div>One transaction at a time<div class="faint" style="font-size:.8em">Journal-entry exercises show and check one transaction at a time instead of all of them together</div></div><button class="switch ${S.settings.fxOne?"on":""}" data-act="toggleFxOne" aria-label="Toggle one transaction at a time"><i></i></button></div>
     <div class="row"><div>Fast learn<div class="faint" style="font-size:.8em">A mistake you get right once goes straight to Learned, skipping the Revised step</div></div><button class="switch ${S.settings.fastLearn?"on":""}" data-act="toggleFastLearn" aria-label="Toggle fast learn"><i></i></button></div>
     <div class="row"><div>Font size</div><div class="seg3">${["s","m","l"].map(k=>`<button class="${f===k?"on":""}" data-act="font" data-f="${k}">${k==="s"?"Small":k==="m"?"Medium":"Large"}</button>`).join("")}</div></div>
     <div class="row" style="display:block"><div style="margin-bottom:8px">Backup</div>
@@ -3987,6 +3988,7 @@ function bindModal(){
     if (a === "closeModal") closeModal();
     else if (a === "signOut") signOut();
     else if (a === "topicPractice"){ closeModal(); startTopic(+el.dataset.stage, el.dataset.topic); }
+    else if (a === "toggleFxOne"){ S.settings.fxOne = !S.settings.fxOne; FAUI.setOne(S.settings.fxOne); save(); render(); openSettings(); toast(S.settings.fxOne ? "One transaction at a time: on" : "One transaction at a time: off"); }
     else if (a === "toggleAutoNext"){ S.settings.autoNext = !S.settings.autoNext; save(); if (!S.settings.autoNext) cancelAuto(); openSettings(); toast(S.settings.autoNext ? "Auto-advance on" : "Auto-advance off"); }
     else if (a === "lbToggle"){ S.settings.lbHide = !S.settings.lbHide; save(); lbPush(); openSettings(); toast(S.settings.lbHide ? "Hidden from the leaderboard" : "You're on the leaderboard"); }
     else if (a === "lbSaveName"){ const v = ($("#lbNameIn").value || "").replace(/\s+/g, " ").trim().slice(0, 40); S.settings.lbName = v; S.settings.lbNameAt = Date.now(); save(); lbPush(); profRef().set({lbName: v, at: S.settings.lbNameAt}).catch(() => {}); openSettings(); toast("Leaderboard name saved"); }
