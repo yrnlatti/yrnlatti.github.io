@@ -1102,6 +1102,8 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .fxaskrow input{flex:1;min-width:0;padding:12px 16px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.25);color:inherit;font:inherit}
 .fxaskrow input:focus{outline:2px solid rgba(52,211,153,.5)}
 
+.fxsech{display:flex;align-items:center;justify-content:space-between;gap:10px}
+
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2583,7 +2585,7 @@ function slidesHTML(){
 function listHTML(){
   return `<div class="stack">${top("home", "Journal-entry exercises")}
     <section class="card"><div class="fxtry">${btn("fx-random", "🎲 Random from what I've practised")}${btn("fx-prog", "My progress", "ghost")}</div></section>
-    ${[8,1,2,3,4,5,6].map(u => `<section class="card"><div class="caps">${UNIT_NAMES[u]}</div>${FA_EX.filter(e => e.unit === u).map(e => { const t = (data().ex[e.id] || {});
+    ${[8,1,2,3,4,5,6].map(u => `<section class="card"><div class="fxsech"><div class="caps">${UNIT_NAMES[u]}</div>${FA_EX.some(e => e.unit === u && (data().ex[e.id] || {}).n) ? `<button class="fxlink" data-act="fx-reset" data-u="${u}">↺ Reset section</button>` : ""}</div>${FA_EX.filter(e => e.unit === u).map(e => { const t = (data().ex[e.id] || {});
       return `<div class="lrow ${t.ok ? "done" : ""}" data-act="fx-ex" data-id="${e.id}" role="button" tabindex="0"><div class="n">${t.ok ? "✓" : "›"}</div><div><div class="t">${esc(e.title)}</div><div class="s">${esc(e.src)}</div></div><div class="r">${t.ok ? `solved ${t.ok}×` : t.n ? "not solved yet" : ""}</div></div>`; }).join("")}</section>`).join("")}</div>`;
 }
 const made = () => faMake(X.id, X.seed, X.o);
@@ -2612,7 +2614,7 @@ function exHTML(){
       ${questionHTML(x)}<div class="faint fxsrc" id="fxWorth">${worthHTML(x)}</div></section>
     <section class="card"><textarea id="fxIn" spellcheck="false" autocomplete="off" autocapitalize="off" rows="${Math.max(6, Math.min(16, (X.one ? 1 : x.steps.length) * 4 + x.asks.length))}" placeholder="${esc(sample)}">${esc(X.draft)}</textarea>
       <div class="fxact"><div class="fxact-l">${btn("fx-check", "Check", "")}${btn("fx-sol", "Show the solution", "ghost")}</div>
-        <div class="fxact-r"><button class="fxlink" data-act="fx-again">↺ Start the question over</button><button class="fxlink" data-act="fx-new">🎲 New numbers</button></div></div>
+        <div class="fxact-r"><button class="fxlink" data-act="fx-again">↺ Start the question over</button><button class="fxlink" data-act="fx-new">🎲 New numbers</button><button class="fxlink" data-act="fx-reset" data-u="${(FA_EX.find(e => e.id === X.id) || {}).unit}">↺ Reset section</button></div></div>
       ${footHTML()}
       <div class="faint fxhint">Write it your way: <b>dr</b> / <b>cr</b>, account, amount, one per line${multi && !X.one ? ", with the date above each entry" : ""}. ${x.asks.length ? `Totals as <b>${esc(x.asks[0].label.toLowerCase())} = ${faFmt(x.asks[0].value)}</b>. ` : ""}“no entry” if there is none. Ctrl/⌘ + Enter checks.</div></section>
     <div id="fxResult">${resultHTML(x)}</div>${askHTML(x)}</div>`;
@@ -2805,6 +2807,10 @@ function act(a, el){
   else if (a === "fx-unit") unit(X && X.unit || +d.n || 1);
   else if (a === "fx-nex"){ if (X.unit) unit(X.unit); else nextEx(1); }
   else if (a === "fx-pex") nextEx(-1);
+  else if (a === "fx-reset"){ const u = +d.u, ex = FA_EX.filter(e => e.unit === u); if (!ex.length) return;
+    if (!confirm(`Reset "${UNIT_NAMES[u]}"? All its exercises go back to not started. Your XP stays.`)) return;
+    const f = data(); ex.forEach(e => { delete f.ex[e.id]; delete f.mark[e.topic]; }); save(); toast("Section reset");
+    if (X && $("#fxQ") && (FA_EX.find(e => e.id === X.id) || {}).unit === u){ const id = X.id, un = X.unit; start(id, X.o, 0, un); } else render(true); }
   else if (a === "fx-why") askNow(d.q);
   else if (a === "fx-ask"){ const i = $("#fxAskIn"); askNow(i ? i.value : ""); }
   else if (a === "fx-nsec") nextSec();
