@@ -2186,7 +2186,8 @@ function faMake(id, seed, o){
   let state = (seed * 2654435761) >>> 0;
   const rnd = () => { state = (state + 0x6D2B79F5) >>> 0; let t = state; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   /* all lists in one exercise move together when they are tuples; single numbers vary on their own */
-  const v = list => list[seed ? (list.length > 1 ? 1 + Math.floor(rnd() * (list.length - 1)) : 0) : 0];
+  /* a new seed never gives back the slide's own value when the list holds another one */
+  const v = list => { if (!seed || list.length < 2) return list[0]; const first = JSON.stringify(list[0]), alt = list.slice(1).filter(z => JSON.stringify(z) !== first); const pool = alt.length ? alt : list.slice(1); return pool[Math.floor(rnd() * pool.length)]; };
   const x = e.make(v, opts);
   const out = Object.assign({id:e.id, unit:e.unit, topic:e.topic, title:e.title, src:e.src, opts, optKeys:e.opts || [], seed, intro:"", asks:[], steps:[]}, x);
   if (FA_WORKS[e.id]) FA_WORKS[e.id](out);
@@ -2478,7 +2479,12 @@ function act(a, el){
   else if (a === "fx-check") check();
   else if (a === "fx-sol"){ const x = made(); if (!X.done){ miss(x); X.peeked = true; } X.sol = true; X.res = null; worthShow(x); $("#fxResult").innerHTML = resultHTML(x); bindIn($("#fxResult")); $("#fxResult").scrollIntoView({behavior: RM ? "auto" : "smooth", block:"nearest"}); }
   else if (a === "fx-again"){ X.draft = ""; X.res = null; X.sol = false; render(true); $("#fxQ").scrollIntoView({behavior: RM ? "auto" : "smooth"}); }
-  else if (a === "fx-new"){ start(X.id, X.o, 1 + Math.floor(Math.random() * 100000)); }
+  else if (a === "fx-new"){
+    const sig = sd => { const m = faMake(X.id, sd, X.o); return m.intro + "|" + m.steps.map(t => t.text).join("|") + "|" + m.asks.map(t => t.value).join(","); };
+    const now = sig(X.seed); let sd = 0, tries = 0;
+    do { sd = 1 + Math.floor(Math.random() * 100000); tries++; } while (sig(sd) === now && tries < 60);
+    if (sig(sd) === now){ toast("This exercise has fixed numbers"); return; }
+    const u = X.unit; start(X.id, X.o, sd, u); }
   else if (a === "fx-opt"){ const k = d.k, v = k === "late" ? d.v === "true" : d.v; start(X.id, {...X.o, [k]:v}, X.seed); }
   else if (a === "fx-next"){ X.step++; X.draft = ""; X.res = null; X.sol = false; render(true); $("#fxQ").scrollIntoView({behavior: RM ? "auto" : "smooth"}); }
   else if (a === "fx-mark"){ const f = data(); if (Object.keys(f.mark).length) f.mark = {}; else Object.entries(FA_TOPICS).forEach(([k, v]) => { if (v[1]) f.mark[k] = true; }); save(); render(true); }
