@@ -2153,12 +2153,113 @@ FA_EX.push(
   asks:[faA("bv", "Book value at the sale", bv, `${faM(C)} − ${faM(acc)}.`, {alias:["book value","bv at sale","book value at sale","bv"]})]}; }}
 );
 
+/* ===== long multi-day exercises (many transactions, several days): put first in their section ===== */
+(function(){
+const NEW = [
+
+{id:"gmonth", unit:1, topic:"multi1", title:"A month of sales, gross method (days 1 to 35)", src:"S18 slides 9–22, S20 slide 5 (all the sales rules in one exercise)",
+ make(v){ const [p, c, qa, tp, rt, qb, qc, al] = v([[100, 60, 20, 10, 2, 10, 5, 50], [50, 30, 40, 20, 5, 20, 10, 25], [200, 120, 10, 10, 1, 5, 4, 100], [40, 25, 50, 20, 10, 20, 10, 20]]);
+  const ga = qa * p, t = ga * tp / 100, na = ga - t, ua = na / qa, ra = rt * ua, owedA = na - ra, dA = owedA * 5 / 100,
+        gb = qb * p, dB = gb * 5 / 100, gc = qc * p, owedC = gc - al; return {
+  intro:`Use the **gross method** and the **perpetual** inventory system. Every item costs ${faM(c)} and is sold for ${faM(p)}. Credit terms 5/10, n/30 (5% off what is owed if paid within 10 days).`, method:"gross", flags:{trade:{step:0}},
+  steps:[faS("DAY1", `Customer A buys ${qa} items on credit with a ${faP(tp, t)} trade discount. Record the cost of the goods too.`, [faDr("ar", na), faDr("tdisc", t), faCr("sales", ga), faDr("cogs", qa * c), faCr("inv", qa * c)], "The trade discount has its own line; the sale is at the gross price. Perpetual: the sale also moves the cost (" + faM(qa * c) + ") from inventory to COGS."),
+    faS("DAY3", `Customer B buys ${qb} items on credit (no trade discount). Record the cost of the goods too.`, [faDr("ar", gb), faCr("sales", gb), faDr("cogs", qb * c), faCr("inv", qb * c)], "Sale at the price, plus the cost of the goods (perpetual)."),
+    faS("DAY5", `Customer A returns ${rt} items. Nothing has been paid yet. The goods go back into stock.`, [faDr("sret", ra), faCr("ar", ra), faDr("inv", rt * c), faCr("cogs", rt * c)], "The refund is the price the customer really owes per item (after the trade discount). The cost goes back to inventory."),
+    faS("DAY8", "Customer B pays inside the 10 days.", [faDr("cash", gb - dB), faDr("cdt", dB), faCr("ar", gb)], "Gross method: the discount appears only now."),
+    faS("DAY10", "Customer A pays inside the 10 days.", [faDr("cash", owedA - dA), faDr("cdt", dA), faCr("ar", owedA)], "The discount is on what is still owed, after the trade discount and the return."),
+    faS("DAY15", `Customer C buys ${qc} items on credit (no trade discount). Record the cost of the goods too.`, [faDr("ar", gc), faCr("sales", gc), faDr("cogs", qc * c), faCr("inv", qc * c)], "Sale at the price, plus the cost of the goods (perpetual)."),
+    faS("DAY20", `Customer C finds a defect and keeps the goods for a ${faM(al)} allowance.`, [faDr("sallow", al), faCr("ar", al)], "An allowance is a price cut: no goods come back, so no inventory entry."),
+    faS("DAY35", "Customer C pays what is left, after the discount period.", [faDr("cash", owedC), faCr("ar", owedC)], "Too late for the cash discount.")],
+  asks:[]};}},
+
+{id:"nmonth", unit:1, topic:"multi1", title:"A month of sales, net method (days 1 to 40)", src:"S18 slides 9–22, S20 slide 6 (net method in one exercise)",
+ make(v){ const [p, qa, qb, qc] = v([[100, 20, 10, 5], [200, 10, 10, 4], [60, 40, 20, 10], [40, 25, 20, 10]]);
+  const ga = qa * p, na = ga * 95 / 100, gb = qb * p, nb = gb * 95 / 100, ub = p * 95 / 100, gc = qc * p, nc = gc * 95 / 100, dc = gc - nc, owedB = nb - ub; return {
+  intro:`Use the **net method**. Each item sells for ${faM(p)}. Terms 5/10, n/30. Only the sales side (no cost of goods sold).`, method:"net",
+  steps:[faS("DAY1", `Customer A buys ${qa} items on credit.`, [faDr("ar", na), faCr("sales", na)], "Net method: the sale is recorded already net of the 5% discount."),
+    faS("DAY3", `Customer B buys ${qb} items on credit.`, [faDr("ar", nb), faCr("sales", nb)]),
+    faS("DAY5", `Customer C buys ${qc} items on credit.`, [faDr("ar", nc), faCr("sales", nc)]),
+    faS("DAY8", "Customer A pays inside the 10 days.", [faDr("cash", na), faCr("ar", na)], "Nothing about the discount: it was already taken at the sale."),
+    faS("DAY9", "Customer B returns one item. Nothing has been paid yet.", [faDr("sret", ub), faCr("ar", ub)], "The item is valued at the net price the customer owes, not at the list price."),
+    faS("DAY12", "Customer B pays what is left, inside the 10 days.", [faDr("cash", owedB), faCr("ar", owedB)]),
+    faS("DAY40", "Customer C pays after the discount period.", [faDr("cash", gc), faCr("ar", nc), faCr("cdl", dc)], "The extra cash is Cash Discounts Lost, an adjunct account that adds to revenue.")],
+  asks:[]};}},
+
+{id:"bdmulti", unit:2, topic:"second", title:"Two years of bad debts: sales, estimate, write-offs (8 dates)", src:"S20 slides 22–37, S21 slides 1–15",
+ make(v){ const k = v([1000, 1, 10, 100]);
+  const S1 = 1000 * k, C1 = 700 * k, e1 = S1 * 2 / 100, w1 = 8 * k, w2 = 7 * k, S2 = 1200 * k, C2 = 1085 * k;
+  const ar = S1 - C1 - w1 - w2 + S2 - C2, req = ar * 3 / 100, bal = e1 - w1 - w2, e2 = req - bal; return {
+  intro:`Allowance method. In year 1 the company estimates **2% of credit sales**. In year 2 it estimates **3% of the ending receivables**.`, method:"allowance",
+  steps:[faS("DAY1", `Year 1: you sell ${faM(S1)} on credit.`, [faDr("ar", S1), faCr("sales", S1)], "", ["day1","sales24","sale24"]),
+    faS("DAY30", `Year 1: customers pay ${faM(C1)} of what they owe.`, [faDr("cash", C1), faCr("ar", C1)], "", ["day30","coll24"]),
+    faS("DEC24", `Year 1 end: you estimate 2% of the year's credit sales will not be collected.`, [faDr("bde", e1), faCr("ada", e1)], "Percent of sales gives the expense directly.", ["dec31","dec3124","yearend24","end24"]),
+    faS("FEB25", `Year 2, February: you confirm that a customer who owes ${faM(w1)} will never pay.`, [faDr("ada", w1), faCr("ar", w1)], "Write-off with the allowance method: it touches only balance sheet accounts, no expense.", ["feb10","feb","day2"]),
+    faS("JUN25", `Year 2, June: another customer who owes ${faM(w2)} is confirmed as lost.`, [faDr("ada", w2), faCr("ar", w2)], "Same entry again.", ["jun5","jun","day3"]),
+    faS("SALES25", `Year 2: you sell ${faM(S2)} more on credit.`, [faDr("ar", S2), faCr("sales", S2)], "", ["sales2025","sale25"]),
+    faS("COLL25", `Year 2: customers pay ${faM(C2)}.`, [faDr("cash", C2), faCr("ar", C2)], "", ["coll2025","cash25"]),
+    faS("DEC25", `Year 2 end: you estimate 3% of the ending receivables will not be collected.`, [faDr("bde", e2), faCr("ada", e2)], `Percent of receivables gives the **balance** the allowance must reach (${faM(req)}). It already has ${faM(bal)}, so the expense is the difference.`, ["dec3125","yearend25","end25","31dec25"])],
+  asks:[]};}},
+
+{id:"permonth", unit:3, topic:"multi3", title:"A month of buying and selling, periodic system (days 1 to 31)", src:"S22 slides 18–25, S24 slides 17–20 (everything in one exercise)",
+ make(v){ const k = v([1, 10, 2, 5]), P = 10000 * k, F = 500 * k, R = 1000 * k, owed = P - R, cd = owed * 2 / 100, S = 20000 * k, t = S * 10 / 100, net = S - t, rr = 1500 * k, rrn = rr * 90 / 100, owedC = net - rrn, cdC = owedC * 2 / 100, P2 = 3000 * k, bi = 4000 * k, ei = 9000 * k;
+  const avail = bi + P + P2 - R - cd + F; return {
+  intro:`**Periodic** system, gross method. Beginning inventory ${faM(bi)}; the final count is ${faM(ei)}. Purchase terms and sale terms are both 2/10, n/30.`, method:"periodic",
+  steps:[faS("DAY1", `You buy ${faM(P)} of goods on credit.`, [faDr("purch", P), faCr("ap", P)], "Periodic: purchases go to Purchases, not to Inventory."),
+    faS("DAY3", `You pay ${faM(F)} of freight on those goods, in cash.`, [faDr("freight", F), faCr("cash", F)], "Freight in is part of the cost of the goods."),
+    faS("DAY5", `You return ${faM(R)} of the goods to the supplier.`, [faDr("ap", R), faCr("pra", R)]),
+    faS("DAY8", "You pay the supplier inside the discount period.", [faDr("ap", owed), faCr("cdp", cd), faCr("cash", owed - cd)], "The 2% is on what you still owe after the return."),
+    faS("DAY10", `You sell ${faM(S)} on credit with a 10% trade discount.`, [faDr("ar", net), faDr("tdisc", t), faCr("sales", S)], "Periodic: no COGS entry at the sale."),
+    faS("DAY12", `The customer returns goods that were sold for ${faM(rr)} (list price). Nothing has been paid.`, [faDr("sra", rrn), faCr("ar", rrn)], "The return is valued at the price the customer owes, after the trade discount."),
+    faS("DAY15", "The customer pays inside the discount period.", [faDr("cash", owedC - cdC), faDr("cdt", cdC), faCr("ar", owedC)]),
+    faS("DAY20", `You buy ${faM(P2)} more goods and pay cash.`, [faDr("purch", P2), faCr("cash", P2)]),
+    faS("DAY31", "End of the month: close the inventory accounts.", [faDr("cogs", avail), faDr("pra", R), faDr("cdp", cd), faCr("inv", bi), faCr("purch", P + P2), faCr("freight", F), faDr("inv", ei), faCr("cogs", ei)], `COGS = ${faM(bi)} + ${faM(P + P2)} − ${faM(R)} − ${faM(cd)} + ${faM(F)} − ${faM(ei)} = ${faM(avail - ei)}.`, ["end","closing","endofmonth","31dec","dec31"])],
+  asks:[]};}},
+
+{id:"fifomonth", unit:4, topic:"multi4", title:"A month of inventory with FIFO and a write-down (days 1 to 31)", src:"S23 slides, S24 (FIFO perpetual, lower of cost or market)",
+ make(v){ const [c1, c2, pr, m] = v([[10, 12, 25, 9], [20, 24, 50, 18], [5, 6, 12, 4], [8, 10, 20, 7]]);
+  const b1 = 100 * c1, b2 = 50 * c2, s1 = 80 * pr, k1 = 80 * c1, s2 = 40 * pr, k2 = 20 * c1 + 20 * c2, wd = 30 * (c2 - m); return {
+  intro:`**Perpetual** system, **FIFO**. You start with nothing in stock.`, method:"fifo",
+  steps:[faS("DAY1", `You buy 100 items at ${faM(c1)} each on credit.`, [faDr("inv", b1), faCr("ap", b1)]),
+    faS("DAY4", `You buy 50 more items at ${faM(c2)} each on credit.`, [faDr("inv", b2), faCr("ap", b2)]),
+    faS("DAY7", `You sell 80 items at ${faM(pr)} each on credit. Record the cost too.`, [faDr("ar", s1), faCr("sales", s1), faDr("cogs", k1), faCr("inv", k1)], `Include the cost. FIFO: the 80 oldest items, all from the first purchase at ${faM(c1)}.`),
+    faS("DAY12", `You sell 40 items at ${faM(pr)} each on credit. Record the cost too.`, [faDr("ar", s2), faCr("sales", s2), faDr("cogs", k2), faCr("inv", k2)], `Include the cost. FIFO: the last 20 items of the first purchase (${faM(c1)}) and 20 of the second (${faM(c2)}).`),
+    faS("DAY20", "The customers pay everything they owe.", [faDr("cash", s1 + s2), faCr("ar", s1 + s2)]),
+    faS("DAY31", `Year end: the 30 items left are worth only ${faM(m)} each on the market.`, [faDr("lossw", wd), faCr("inv", wd)], `Lower of cost or market: 30 × (${faM(c2)} − ${faM(m)}).`)],
+  asks:[]};}},
+
+{id:"assetlife", unit:5, topic:"multi5", title:"Life of a machine: buy, depreciate, improve, sell (7 dates)", src:"S25–S27 (cost, straight-line, improvement, sale)",
+ make(v){ const [k, pq] = v([[1000, 70], [1, 61], [10, 68], [100, 75]]), c = 100 * k, a = 8 * k, r = 8 * k, imp = 15 * k, d = (c + a - r) / 5, d3 = (c + a - 2 * d + imp - r) / 5, acc = 2 * d + d3, cost = c + a + imp, bv = cost - acc, P = pq * k; return {
+  intro:`Straight-line. Residual value ${faM(r)}. The machine's useful life is 5 years from the start. Record each date.`, method:"sl",
+  steps:[faS("JAN1Y1", `You buy a machine for ${faM(c)} cash.`, [faDr("equip", c), faCr("cash", c)], "", ["jan1","year1","day1"]),
+    faS("JAN3Y1", `You pay ${faM(a)} in cash for freight and installation, so the machine can work.`, [faDr("equip", a), faCr("cash", a)], "Everything needed to get the asset ready for use is part of its cost.", ["jan3","day2"]),
+    faS("DECY1", "Year 1 end: record depreciation.", [faDr("depexp", d), faCr("accdep", d)], `(${faM(c + a)} − ${faM(r)}) ÷ 5 = ${faM(d)}.`, ["dec31y1","y1","dec31"]),
+    faS("DECY2", "Year 2 end: record depreciation.", [faDr("depexp", d), faCr("accdep", d)], "", ["dec31y2","y2"]),
+    faS("JAN1Y3", `You spend ${faM(imp)} cash on an improvement that adds 2 years to the machine's life.`, [faDr("equip", imp), faCr("cash", imp)], "An improvement that extends the life is capitalised, not expensed.", ["jan1y3","year3","day5"]),
+    faS("DECY3", "Year 3 end: record depreciation, with the new cost and the new remaining life (5 years from the start of Year 3).", [faDr("depexp", d3), faCr("accdep", d3)], `Book value ${faM(c + a - 2 * d + imp)} − residual ${faM(r)} = ${faM(c + a - 2 * d + imp - r)}, ÷ 5 remaining years = ${faM(d3)}.`, ["dec31y3","y3"]),
+    faS("JAN1Y4", `Year 4, January 1: you sell the machine for ${faM(P)} cash.`, [faDr("cash", P), faDr("accdep", acc), ...(P < bv ? [faDr("loss", bv - P)] : []), faCr("equip", cost), ...(P > bv ? [faCr("gain", P - bv)] : [])], `Book value = ${faM(cost)} − ${faM(acc)} = ${faM(bv)}. ${P > bv ? "Cash above book value: gain." : P < bv ? "Cash below book value: loss." : "Cash equals book value: no gain or loss."}`, ["jan1y4","year4","sale"])],
+  asks:[]};}},
+
+{id:"liabmonth", unit:6, topic:"multi6", title:"A quarter of liabilities: loan, sales tax, payroll, deposit, interest", src:"S28 slides 5–10 (all current liabilities in one exercise)",
+ make(v){ const d = v([1, 10, 5, 2]), L = 50000 / d, S = 20000 / d, tx = S * 8 / 100, g = 10000 / d, it = 1500 / d, ss = 600 / d, net = g - it - ss, dep = 2000 / d, int = L * 6 / 100 * 3 / 12; return {
+  intro:"Record each transaction. The loan is a note at 6% yearly interest, taken on October 1; nothing is repaid before year end.", method:"liab",
+  steps:[faS("OCT1", `You borrow ${faM(L)} from the bank and sign a note.`, [faDr("cash", L), faCr("npay", L)], "", ["day1","oct1st","1oct"]),
+    faS("OCT10", `You sell goods for ${faM(S)} cash and collect an 8% sales tax on top.`, [faDr("cash", S + tx), faCr("sales", S), faCr("stpay", tx)], "The tax belongs to the government: it is a liability, not revenue.", ["day2","oct10th","10oct"]),
+    faS("OCT15", `The monthly payroll is ${faM(g)}. You keep back ${faM(it)} of income tax and ${faM(ss)} of the employees' Social Security. The employees are paid later.`, [faDr("compexp", g), faCr("wpay", net), faCr("itw", it), faCr("ssw", ss)], "The expense is the full salary; the withholdings are liabilities to the government.", ["day3","oct15th","15oct"]),
+    faS("OCT16", `As the employer you owe a matching ${faM(ss)} of Social Security.`, [faDr("benexp", ss), faCr("sspay", ss)], "This is an extra cost for the employer.", ["day4","oct16th","16oct"]),
+    faS("OCT20", "You send the sales tax to the government.", [faDr("stpay", tx), faCr("cash", tx)], "", ["day5","oct20th","20oct"]),
+    faS("OCT25", `A customer leaves a refundable deposit of ${faM(dep)} in cash.`, [faDr("cash", dep), faCr("deposits", dep)], "It is not revenue: you will have to give it back.", ["day6","oct25th","25oct"]),
+    faS("DEC31", "Year end: record the interest on the note for the three months.", [faDr("intexp", int), faCr("intpay", int)], `${faM(L)} × 6% × 3/12 = ${faM(int)}.`, ["day7","dec31st","31dec","yearend"])],
+  asks:[]};}}
+];
+NEW.slice().reverse().forEach(e => { const i = FA_EX.findIndex(x => x.unit === e.unit); if (i < 0) FA_EX.push(e); else FA_EX.splice(i, 0, e); });
+})();
+
 const FA_TOPICS = {rev:["Revenue recognition and unearned revenue", true], trade:["Trade discounts", true], gross:["Cash discounts, gross method", true], net:["Cash discounts, net method", true], returns:["Sales returns", true], allow:["Sales allowances", true], netsales:["Net sales presentation", true], cards:["Credit card sales", true], cash:["Cash and compensating balances", false],
   direct:["Direct write-off", true], pctsales:["Allowance: % of sales", true], pctrec:["Allowance: % of receivables", true], writeoff:["Write-offs: exact, too high, too low", true], second:["Second year-end, both approaches", true], turnover:["AR turnover and days to collect", false],
   perpetual:["Perpetual system", true], periodicclose:["Periodic closing entries", true], periodicmix:["Periodic with discounts and allowances", false], netpurch:["Net purchases, freight, COGS presentation", false],
   specid:["Specific identification and the four methods", false], fifo:["FIFO and weighted average", false], lifo:["LIFO and taxes", false], lcm:["Lower of cost or market", false], errors:["Inventory errors", false], gp:["Gross profit % and turnover", false], lla:["Long-lived assets (Sessions 25–27)", false],
   liab:["Current liabilities", false], longterm:["Leases", false], equity:["Shares and dividends", false], closing:["Chemalite calls and closing entries", false],
-  m25q1:["Mock 2025 Q1: BBC, journal entries and statements", false], m25q2:["Mock 2025 Q2: revenue section and bad debts", false], m25q3:["Mock 2025 Q3: depreciation schedule, estimate and sale", false]};
+  multi1:["Sales: a whole month in one exercise", false], multi3:["Buying and selling: a whole month", false], multi4:["Inventory: FIFO and write-down in one month", false], multi5:["Life of a long-lived asset", false], multi6:["Current liabilities in one quarter", false], m25q1:["Mock 2025 Q1: BBC, journal entries and statements", false], m25q2:["Mock 2025 Q2: revenue section and bad debts", false], m25q3:["Mock 2025 Q3: depreciation schedule, estimate and sale", false]};
 
 /* the five mistakes that come back, each with the exercises that test it */
 const FA_DRILLS = [
