@@ -1073,9 +1073,9 @@ a.ratechip:hover{filter:brightness(1.25);transform:translateY(-1px)}
 .fxmain .btn{padding:12px 26px;font-size:1.02em}
 .fxsub{margin-top:8px}
 .fxsub .btn{opacity:.85}
-.fxnav{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line, rgba(255,255,255,.09))}
-.fxnav .btn:nth-child(2){margin-left:auto}
-@media (max-width:600px){.fxnav .btn:nth-child(2){margin-left:0}.fxnav .btn{flex:1 1 100%}}
+.fxnav{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line, rgba(255,255,255,.09))}
+.fxnav .btn{justify-content:center;text-align:center}
+@media (max-width:600px){.fxnav{grid-template-columns:1fr}}
 
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -2326,7 +2326,7 @@ function exHTML(){
       <div class="fxtry fxmain">${btn("fx-check", "Check", "")}${btn("fx-sol", "Give me the solution", "ghost")}</div>
       <div class="fxtry fxsub">${btn("fx-again", "↺ Write the question again", "ghost sm")}${btn("fx-new", "🎲 Same exercise, different numbers", "ghost sm")}</div>
       <div class="fxnav">${btn("fx-pex", "← Previous exercise", "ghost sm")}${btn("fx-nex", "Next exercise →", "ghost sm")}${btn("fx-nsec", "Next section ⇥", "ghost sm")}</div>
-      <div class="faint fxhint">Write it your way: <b>dr</b> / <b>cr</b>, account, amount, one per line${multi && !X.one ? ", with the date above each entry" : ""}. Totals as <b>net sales = 855</b>. “no entry” if there is none. Ctrl/⌘ + Enter checks.</div></section>
+      <div class="faint fxhint">Write it your way: <b>dr</b> / <b>cr</b>, account, amount, one per line${multi && !X.one ? ", with the date above each entry" : ""}. ${x.asks.length ? `Totals as <b>${esc(x.asks[0].label.toLowerCase())} = ${faFmt(x.asks[0].value)}</b>. ` : ""}“no entry” if there is none. Ctrl/⌘ + Enter checks.</div></section>
     <div id="fxResult">${resultHTML(x)}</div></div>`;
 }
 
