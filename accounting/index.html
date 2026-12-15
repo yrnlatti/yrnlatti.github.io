@@ -2521,7 +2521,7 @@ const open = (page, more) => go(Object.assign({name:"fx", page}, more || {}));
 /* ----- exercise XP: 25 per part (each transaction and each total asked), times the exercise streak -----
    The streak counts exercises solved 100% on the first check without the solution: ×1, ×1.5, ×2, ×2.5, then ×3 from the 5th on.
    Solved after a mistake: 10 per part. The same numbers pay again only after a day, so a seen answer can't be retyped for XP. */
-const SHOW_X = 2;   /* the engine doubles every XP award in this course; the labels here show the real amounts */
+const SHOW_X = 3;   /* the engine doubles every XP award in this course; the labels here show the real amounts */
 const PART_XP = 25, LATE_XP = 10, MULT = [1, 1.5, 2, 2.5, 3], DAY = 86400000;
 const multAt = n => MULT[Math.max(1, Math.min(n, MULT.length)) - 1];
 const parts = x => x.steps.length + x.asks.length;
@@ -2877,7 +2877,7 @@ function rankInfo(xp){
 function toast(msg){ const d=document.createElement("div"); d.className="toast"; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(), 2200); }
 /* XP for one right answer, by the streak it makes: 10 rising to 18 (1–9), 25 rising to 34 (10–19), 50 from 20 on */
 const streakXP = n => n >= 20 ? 50 : n >= 10 ? 25 + (n - 10) : 10 + Math.max(0, n - 1);
-const XP_X = 2;
+const XP_X = 3;
 function addXP(n, why){
   n = Math.round(n * XP_X);
   const before = rankInfo(S.xp).level, st0 = starCount(S.xp); S.xp += n;
