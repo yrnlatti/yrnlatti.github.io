@@ -2522,6 +2522,8 @@ function addTyped(r, units){
   FA_EX.forEach(e => { if (units && !units.includes(e.unit)) return; const t = f.ex[e.id]; if (t){ c += exR(t); n += exA(t); } });
   return {c, n, pct: n ? Math.round(100 * c / n) : null};
 }
+/* clear a section's typed results (used by both reset buttons) */
+function resetUnit(u){ const f = data(); FA_EX.filter(e => e.unit === u).forEach(e => { delete f.ex[e.id]; delete f.mark[e.topic]; }); }
 function typedLine(u){
   const f = data(), list = FA_EX.filter(e => e.unit === u); if (!list.length) return "";
   const tried = list.filter(e => (f.ex[e.id] || {}).n).length, solved = list.filter(e => (f.ex[e.id] || {}).ok).length;
@@ -2838,7 +2840,7 @@ function act(a, el){
   else if (a === "fx-pex") nextEx(-1);
   else if (a === "fx-reset"){ const u = +d.u, ex = FA_EX.filter(e => e.unit === u); if (!ex.length) return;
     if (!confirm(`Reset "${UNIT_NAMES[u]}"? All its exercises go back to not started. Your XP stays.`)) return;
-    const f = data(); ex.forEach(e => { delete f.ex[e.id]; delete f.mark[e.topic]; }); save(); toast("Section reset");
+    resetUnit(u); save(); toast("Section reset");
     if (X && $("#fxQ") && (FA_EX.find(e => e.id === X.id) || {}).unit === u){ const id = X.id, un = X.unit; start(id, X.o, 0, un); } else render(true); }
   else if (a === "fx-why") askNow(d.q);
   else if (a === "fx-ask"){ const i = $("#fxAskIn"); askNow(i ? i.value : ""); }
@@ -2870,7 +2872,7 @@ document.addEventListener("keydown", e => {
   if (s && j >= 0 && j < s.cards.length){ e.preventDefault(); V.i = j; render(); window.scrollTo(0, 0); }
 });
 function setOne(v){ if (X){ X.one = !!v; X.step = 0; X.res = null; X.sol = false; X.tries = 0; X.draft = ""; } }
-return {view, act, bind, home, stats, unit, setOne, addTyped, typedLine};
+return {view, act, bind, home, stats, unit, setOne, addTyped, typedLine, resetUnit};
 
 })();
 const stageOf = n => STAGES.find(s => s.stage === n);
@@ -3793,6 +3795,7 @@ function liveRate(){
 function resetSection(n){
   secQs(n).forEach(q => { delete S.q[q.id]; delete S.mist[q.id]; delete S.rev[q.id]; (S.qt = S.qt || {})[q.id] = Date.now(); });
   [S.hist, S.histIds, S.secLog, S.secIds, S.secLast, S.readyAt, S.mastered].forEach(o => { if (o) delete o[n]; });
+  FAUI.resetUnit(n);
   delete S.cp["sec"+n]; S.completed = S.completed.filter(x => x !== n);
   save();
   if (P && P.mode === "stage" && P.stage === n){ P.sn = 0; P.sr = 0; P.cur = present(pickQuestion(P.pool)); }
